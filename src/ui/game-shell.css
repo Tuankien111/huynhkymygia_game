@@ -68,7 +68,7 @@ body {
 .game-stage {
   box-sizing: border-box;
   position: relative;
-  aspect-ratio: 9 / 16;
+  aspect-ratio: 2 / 3;
   overflow: hidden;
   border: 1px solid #d5a461;
   border-radius: 0.875rem;
@@ -88,6 +88,6 @@ body {
 
 @media (min-width: 36rem) {
   .game-shell {
-    inline-size: clamp(22rem, calc((100svh - 8rem) * 9 / 16 + 2.5rem), 30rem);
+    inline-size: clamp(22rem, calc((100svh - 8rem) * 2 / 3 + 2.5rem), 30rem);
   }
 }
