@@ -1,0 +1,27 @@
+{
+  "name": "huynh-ky-my-gia",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "phaser": "^3.90.0",
+    "react": "^19",
+    "react-dom": "^19",
+    "zustand": "^5"
+  },
+  "devDependencies": {
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^9",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8",
+    "vite": "8",
+    "vitest": "^4"
+  }
+}
