@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { guests, type Outcome, type Service } from './customers'
 
 export const toppings = {
   egg: 'Trứng',
@@ -31,25 +32,71 @@ const fresh: Bowl = {
   recipe: 'egg', step: 'menu', startedAt: 0, perfect: false, added: [], hint: '',
 }
 
-type Cooking = Bowl & {
+type Cooking = Bowl & Service & {
   served: number
-  choose: (recipe: Recipe) => void
+  choose: (recipe: Recipe, now?: number) => void
   act: (now: number) => void
   tick: (now: number) => void
   add: (item: Topping) => void
   menu: () => void
 }
 
+const freshShift = {
+  ...fresh,
+  mode: 'shift' as const,
+  phase: 'ordering' as const,
+  guestIndex: 0,
+  deadline: null,
+  results: [],
+  served: 0,
+}
+
 export function allAdded(bowl: Bowl) {
   return recipes[bowl.recipe].needs.every(item => bowl.added.includes(item))
 }
 
+function finishOrder(state: Cooking, outcome: Outcome): Partial<Cooking> {
+  const bowl = outcome === 'missed'
+    ? { ...fresh, recipe: state.recipe }
+    : { step: 'served' as const, served: state.served + 1, hint: '' }
+
+  return {
+    ...bowl,
+    phase: 'reaction',
+    deadline: null,
+    results: [...state.results, outcome],
+  }
+}
+
 export const useCooking = create<Cooking>()(set => ({
-  ...fresh,
-  served: 0,
-  menu: () => set(fresh),
-  choose: recipe => set(s => s.step === 'menu' ? { ...fresh, recipe, step: 'ready' } : s),
+  ...freshShift,
+  startShift: () => set(freshShift),
+  practice: () => set({ ...freshShift, mode: 'practice' }),
+  nextGuest: () => set(s => {
+    if (s.mode !== 'shift' || s.phase !== 'reaction') return s
+    const guestIndex = s.guestIndex + 1
+    if (guestIndex === guests.length) return { ...fresh, phase: 'summary' }
+    return { ...fresh, guestIndex, phase: 'ordering' }
+  }),
+  menu: () => set(s => {
+    if (s.mode === 'practice') return fresh
+    if (s.phase === 'cooking') return { ...fresh, recipe: s.recipe, step: 'ready' }
+    return s
+  }),
+  choose: (recipe, now = performance.now()) => set(s => {
+    if (s.step !== 'menu') return s
+    if (s.mode === 'practice') return { ...fresh, recipe, step: 'ready' }
+    if (s.phase !== 'ordering') return s
+
+    const guest = guests[s.guestIndex]
+    if (recipe !== guest.recipe) {
+      return { hint: `${guest.name} gọi ${recipes[guest.recipe].name.toLowerCase()}.` }
+    }
+    return { ...fresh, recipe, step: 'ready', phase: 'cooking', deadline: now + guest.patienceMs }
+  }),
   act: now => set(s => {
+    if (s.deadline !== null && now >= s.deadline) return finishOrder(s, 'missed')
+
     switch (s.step) {
       case 'ready':
       case 'overdone':
@@ -67,15 +114,18 @@ export const useCooking = create<Cooking>()(set => ({
       case 'drained':
         return { step: 'pouring', startedAt: now }
       case 'garnish':
-        if (allAdded(s)) return { step: 'served', served: s.served + 1, hint: '' }
-        return s
+        if (!allAdded(s)) return s
+        if (s.mode === 'shift') return finishOrder(s, s.perfect ? 'perfect' : 'served')
+        return { step: 'served', served: s.served + 1, hint: '' }
       case 'served':
-        return fresh
+        return s.mode === 'practice' ? fresh : s
       default:
         return s
     }
   }),
   tick: now => set(s => {
+    if (s.deadline !== null && now >= s.deadline) return finishOrder(s, 'missed')
+
     const elapsed = now - s.startedAt
     if (s.step === 'boiling' && elapsed >= blanch.limit) return { step: 'overdone', hint: '' }
     if (s.step === 'pouring' && elapsed >= pourDuration) return { step: 'garnish' }

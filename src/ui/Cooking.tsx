@@ -1,11 +1,17 @@
 import { useEffect, useState } from 'react'
 import { allAdded, blanch, pourDuration, recipes, toppings, useCooking, type Recipe, type Topping } from '../core/cooking'
+import { guests, type Outcome } from '../core/customers'
 import { Bowl, Garnish } from './FoodArt'
 
 const act = () => useCooking.getState().act(performance.now())
 const recipeKeys = Object.keys(recipes) as Recipe[]
 const toppingKeys = Object.keys(toppings) as Topping[]
 const percent = (ms: number) => (ms / blanch.limit) * 100 + '%'
+const outcomeLabels: Record<Outcome, string> = {
+  perfect: 'Mì chín tới',
+  served: 'Đã phục vụ',
+  missed: 'Lỡ đơn',
+}
 
 export function Station() {
   const step = useCooking(s => s.step)
@@ -42,24 +48,53 @@ function BlanchMeter({ startedAt, hint }: { startedAt: number; hint: string }) {
 }
 
 function Menu() {
-  const choose = useCooking(s => s.choose)
-  return <>
+  const { mode, choose, hint, practice, startShift } = useCooking()
+  const inShift = mode === 'shift'
+
+  return <section className="cookbook service-menu">
     <div className="section-label">Thực đơn</div>
     <h2>Chọn món mì</h2>
     <div className="recipes">
-      {recipeKeys.map(id => <button className="recipe" key={id} onClick={() => choose(id)}>
+      {recipeKeys.map(id => <button type="button" className="recipe" key={id} onClick={() => choose(id)}>
         <Bowl recipe={id}/>
         <span><strong>{recipes[id].name}</strong>
         <small>{recipes[id].needs.map(item => toppings[item]).join(' · ')}</small></span>
         <span className="arrow" aria-hidden="true">›</span>
       </button>)}
     </div>
-  </>
+    {inShift && <p className="order-hint" role="status">{hint}</p>}
+    <button type="button" className="restart service-switch" onClick={inShift ? practice : startShift}>
+      {inShift ? 'Nấu tự do' : 'Vào ca phục vụ'}
+    </button>
+  </section>
+}
+
+function ShiftSummary({ results, startShift }: { results: Outcome[]; startShift: () => void }) {
+  const missed = results.filter(outcome => outcome === 'missed').length
+
+  return <section className="cookbook result shift-summary" aria-labelledby="shift-summary-title">
+    <h2 id="shift-summary-title">Kết quả ca</h2>
+    <p>Đã phục vụ <strong>{results.length - missed}</strong><span aria-hidden="true"> · </span> Lỡ <strong>{missed}</strong></p>
+    <ol className="shift-summary__list">
+      {guests.map((guest, index) => {
+        const outcome = results[index]
+
+        return <li key={guest.id}>
+          <span>{guest.name}</span>
+          <span className={`shift-summary__outcome shift-summary__outcome--${outcome}`}>
+            {outcomeLabels[outcome]}
+          </span>
+        </li>
+      })}
+    </ol>
+    <button type="button" className="primary" onClick={startShift}>Ca mới</button>
+  </section>
 }
 
 export function Cooking() {
   const s = useCooking()
-  const { step, startedAt } = s
+  const { step, startedAt, mode, phase, deadline } = s
+  const inShift = mode === 'shift'
   const recipe = recipes[s.recipe]
   const done = allAdded(s)
   useEffect(() => {
@@ -70,7 +105,37 @@ export function Cooking() {
     return () => window.clearTimeout(timer)
   }, [step, startedAt])
 
-  if (step === 'menu') return <section className="cookbook"><Menu /></section>
+  useEffect(() => {
+    if (mode !== 'shift' || phase !== 'cooking' || deadline === null) return
+
+    let timer: number
+    const expire = () => {
+      const now = performance.now()
+      if (now < deadline) {
+        timer = window.setTimeout(expire, Math.ceil(deadline - now))
+      } else {
+        useCooking.getState().tick(now)
+      }
+    }
+    timer = window.setTimeout(expire, Math.max(0, Math.ceil(deadline - performance.now())))
+    return () => window.clearTimeout(timer)
+  }, [mode, phase, deadline])
+
+  if (inShift && phase === 'summary') return <ShiftSummary results={s.results} startShift={s.startShift} />
+  if (inShift && phase === 'reaction') {
+    const outcome = s.results[s.results.length - 1]
+    return <section className="cookbook result service-result">
+      <div className="section-label">Kết quả món</div>
+      <h2 role="status">{outcomeLabels[outcome]}</h2>
+      <Bowl recipe={s.recipe} />
+      <p>{recipe.name}</p>
+      <button type="button" className="primary" onClick={s.nextGuest}>
+        {s.guestIndex === guests.length - 1 ? 'Xem kết quả' : 'Khách tiếp theo'}
+      </button>
+    </section>
+  }
+
+  if (step === 'menu') return <Menu />
   if (step === 'served') return <section className="cookbook result" role="status">
     <div className="section-label">Đã hoàn thành</div>
     <Bowl recipe={s.recipe}/>
@@ -82,13 +147,13 @@ export function Cooking() {
   const part = step === 'garnish' ? 2 : step === 'drained' || step === 'pouring' ? 1 : 0
   const labels = {
     ready: 'Trụng mì', boiling: 'Vớt mì', overdone: 'Trụng lại',
-    drained: 'Chan nước dùng', pouring: 'Đang chan nước…', garnish: 'Hoàn thành',
+    drained: 'Chan nước dùng', pouring: 'Đang chan nước…', garnish: inShift ? 'Phục vụ' : 'Hoàn thành',
   }
 
   return <section className="cookbook cooking">
     <div className="cook-heading">
       <h2>{recipe.name}</h2>
-      <button className="restart" onClick={s.menu}>Đổi món</button>
+      <button type="button" className="restart" onClick={s.menu}>{inShift ? 'Làm lại' : 'Đổi món'}</button>
     </div>
     <ol className="steps">
       {['Trụng mì', 'Chan nước', 'Thêm nhân'].map((label, i) =>
