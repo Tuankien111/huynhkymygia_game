@@ -50,122 +50,246 @@ function halo(ctx: CanvasRenderingContext2D, x: number, y: number, radius: numbe
   oval(ctx, gradient, x, y, radius, radius)
 }
 
+function drawStreetWindow(ctx: CanvasRenderingContext2D, x: number, y: number, width: number, height: number, light: string) {
+  box(ctx, '#101f2c', x - 3, y - 3, width + 6, height + 7)
+  box(ctx, vertical(ctx, y, y + height, light, '#886455'), x, y, width, height)
+  box(ctx, '#273943', x + width / 2 - 1, y, 2, height)
+  box(ctx, '#293b44', x, y + height * 0.58, width, 2)
+  box(ctx, '#60757a', x - 4, y + height + 2, width + 8, 2)
+}
+
 function drawStreet(ctx: CanvasRenderingContext2D) {
-  box(ctx, vertical(ctx, 0, 640, '#112c35', '#567373'), 0, 0, SHOP_WIDTH, SHOP_HEIGHT)
-  halo(ctx, 318, 66, 66, '#f7bb7940')
+  box(ctx, vertical(ctx, 0, 610, '#122434', '#506f76'), 0, 0, SHOP_WIDTH, SHOP_HEIGHT)
+  halo(ctx, 318, 66, 68, '#edc69438')
   oval(ctx, '#f5d193', 318, 66, 22, 22)
-  line(ctx, '#79938b', 2, [[262, 79], [296, 79], [304, 85], [348, 85]])
-  line(ctx, '#607d77', 2, [[123, 66], [159, 66], [166, 71], [190, 71]])
+  line(ctx, '#8fa8a67d', 2, [[262, 79], [296, 79], [304, 85], [348, 85]])
+  line(ctx, '#79989e70', 2, [[123, 66], [159, 66], [166, 71], [190, 71]])
   for (const [x, y] of [[58, 53], [104, 94], [232, 49], [363, 43], [405, 91], [441, 56]]) {
-    line(ctx, '#d7b981', 1.5, [[x - 2, y], [x + 2, y]])
-    line(ctx, '#d7b981', 1.5, [[x, y - 2], [x, y + 2]])
+    oval(ctx, '#c5bf9daa', x, y, 1.5, 1.5)
   }
 
-  polygon(ctx, '#243e40', [[0, 193], [51, 177], [67, 199], [67, 609], [0, 631]])
-  polygon(ctx, '#243e40', [[413, 233], [451, 200], [480, 214], [480, 629], [413, 608]])
-  for (const x of [12, 449]) {
-    box(ctx, '#172c31', x, 298, 19, 85)
-    box(ctx, '#a47752', x + 3, 302, 13, 74)
-    for (const y of [324, 350]) box(ctx, '#283d3c', x + 2, y, 15, 3)
+  // Stepped silhouettes and return walls frame the shop from opposite sides.
+  polygon(ctx, '#263e50', [[0, 135], [29, 135], [29, 118], [71, 118], [86, 129], [86, 154], [112, 154], [112, 596], [0, 614]])
+  polygon(ctx, '#304959', [[378, 171], [392, 171], [392, 139], [419, 139], [419, 118], [454, 118], [480, 134], [480, 615], [378, 593]])
+  box(ctx, '#4c6470', 29, 117, 42, 3)
+  box(ctx, '#526b73', 416, 117, 39, 3)
+  drawStreetWindow(ctx, 42, 134, 15, 22, '#bc9a6e')
+  drawStreetWindow(ctx, 430, 133, 14, 23, '#c7a37a')
+
+  polygon(ctx, '#223742', [[0, 183], [57, 169], [78, 193], [78, 580], [39, 608], [0, 615]])
+  polygon(ctx, vertical(ctx, 165, 616, '#3b5665', '#1b303b'), [[0, 187], [56, 174], [56, 587], [0, 608]])
+  polygon(ctx, '#253e49', [[411, 185], [457, 163], [480, 171], [480, 617], [429, 592], [411, 568]])
+  polygon(ctx, vertical(ctx, 169, 616, '#355460', '#1c323e'), [[434, 187], [457, 170], [480, 178], [480, 608], [434, 587]])
+  line(ctx, '#71888a', 2, [[0, 185], [56, 172], [74, 191]])
+  line(ctx, '#6b8588', 2, [[420, 190], [457, 167], [480, 175]])
+  for (const y of [275, 378, 546]) {
+    line(ctx, '#78919b57', 2, [[0, y + 9], [54, y], [72, y + 7]])
+    line(ctx, '#78919b57', 2, [[428, y + 4], [455, y], [480, y + 7]])
   }
 
-  polygon(ctx, vertical(ctx, 590, 720, '#595651', '#293c3e'), [[0, 615], [225, 580], [480, 612], [480, 720], [0, 720]])
-  for (const y of [624, 653, 688]) line(ctx, '#293839', 2, [[0, y], [480, y]])
-  for (const [x, y, endX] of [[56, 624, 34], [111, 653, 88], [357, 653, 378], [428, 688, 455], [222, 688, 220]]) {
-    line(ctx, '#293839', 2, [[x, y], [endX, y + 35]])
+  drawStreetWindow(ctx, 12, 220, 19, 39, '#cfaa78')
+  drawStreetWindow(ctx, 451, 209, 17, 45, '#a8b6a3')
+  drawStreetWindow(ctx, 13, 311, 19, 51, '#a6b5a6')
+  drawStreetWindow(ctx, 448, 298, 20, 57, '#d3ac74')
+  box(ctx, '#111f2a', 8, 406, 27, 151)
+  box(ctx, '#283f4a', 11, 412, 21, 141)
+  box(ctx, '#142630', 443, 397, 32, 162)
+  box(ctx, '#2c4651', 447, 405, 24, 150)
+  for (let y = 421; y < 550; y += 13) {
+    line(ctx, '#56717c7d', 1, [[11, y], [32, y]])
+    line(ctx, '#65808a7d', 1, [[447, y - 7], [471, y - 7]])
   }
+  line(ctx, '#141f28', 4, [[0, 400], [35, 395]])
+  line(ctx, '#17242e', 4, [[440, 388], [480, 394]])
+
+  polygon(ctx, vertical(ctx, 581, 720, '#3d4e58', '#202f3b'), [[0, 607], [225, 580], [480, 609], [480, 720], [0, 720]])
+  polygon(ctx, '#455a65', [[0, 609], [56, 594], [56, 618], [0, 638]])
+  polygon(ctx, '#485e67', [[424, 594], [480, 608], [480, 637], [424, 618]])
+  line(ctx, '#69839094', 2, [[0, 637], [56, 617]])
+  line(ctx, '#69839094', 2, [[424, 617], [480, 636]])
+
   ctx.save()
-  ctx.translate(240, 652)
-  ctx.scale(1, 0.22)
-  halo(ctx, 0, 0, 209, '#ffc5774a')
+  ctx.translate(239, 650)
+  ctx.scale(1, 0.24)
+  halo(ctx, 0, 0, 213, '#f3b7753d')
   ctx.restore()
+  for (const y of [644, 668, 700]) {
+    line(ctx, '#17283382', 2, [[0, y - 3], [240, y], [480, y - 3]])
+    line(ctx, '#8293982d', 1, [[0, y - 1], [240, y + 2], [480, y - 1]])
+  }
+  for (const [x, y, endX, endY] of [[103, 643, 91, 667], [290, 644, 296, 667], [176, 669, 169, 700], [379, 667, 403, 698], [69, 698, 53, 720], [257, 700, 258, 720]]) {
+    line(ctx, '#1a2b36a6', 1.5, [[x, y], [endX, endY]])
+  }
+
+  // Short strokes break up the light on the wet paving.
+  for (const [x, y, rx, ry, color] of [
+    [24, 652, 22, 2, '#80b4c43f'], [44, 677, 34, 2.5, '#7f9ba63a'],
+    [101, 637, 28, 2, '#edbd7d40'], [132, 662, 24, 1.5, '#d196584d'],
+    [176, 650, 29, 2.5, '#eeaf6947'], [218, 676, 40, 2, '#c7986540'],
+    [275, 653, 31, 2.5, '#eab87c56'], [315, 660, 21, 1.5, '#cda47842'],
+    [357, 642, 31, 2, '#e5ad7745'], [434, 652, 23, 2, '#caba8243'],
+    [458, 678, 27, 2, '#84b3c442'], [359, 694, 27, 2, '#99a9aa32'],
+  ] as const) {
+    oval(ctx, color, x, y, rx, ry)
+  }
 }
 
 function drawRoof(ctx: CanvasRenderingContext2D) {
-  polygon(ctx, '#192c30', [[16, 176], [74, 141], [108, 99], [133, 112], [347, 112], [370, 100], [406, 141], [464, 176], [449, 198], [31, 198]])
-  polygon(ctx, vertical(ctx, 111, 175, '#43706a', '#243e40'), [[25, 170], [81, 142], [113, 107], [134, 120], [346, 120], [368, 107], [399, 142], [455, 170]])
-  for (let tile = 0; tile <= 15; tile++) {
-    const x = 36 + tile * 27.2
-    const ridge = 115 + tile * (250 / 15)
-    line(ctx, '#172e34', 3, [[ridge, 119], [(ridge + x) / 2, 147], [x, 171]])
-    line(ctx, '#5f8474', 1.5, [[ridge + 4, 123], [(ridge + x) / 2 + 4, 148], [x + 5, 166]])
-    oval(ctx, '#3d665e', x, 174, 12, 6)
-    oval(ctx, '#52766a', x, 172, 8, 2)
+  polygon(ctx, '#142731', [[16, 176], [74, 141], [108, 99], [133, 112], [347, 112], [370, 100], [406, 141], [464, 176], [449, 198], [31, 198]])
+
+  ctx.save()
+  ctx.beginPath()
+  ctx.moveTo(22, 174)
+  ctx.lineTo(77, 141)
+  ctx.lineTo(110, 103)
+  ctx.quadraticCurveTo(129, 118, 150, 118)
+  ctx.lineTo(331, 118)
+  ctx.quadraticCurveTo(352, 118, 369, 104)
+  ctx.lineTo(402, 141)
+  ctx.lineTo(458, 174)
+  ctx.closePath()
+  ctx.clip()
+  box(ctx, vertical(ctx, 104, 174, '#57847c', '#253f46'), 16, 103, 448, 73)
+
+  for (const [top, bottom, shadow] of [[112, 131, '#273f474d'], [131, 144, '#253c4659'], [144, 158, '#22374066'], [158, 174, '#162a3694']] as const) {
+    box(ctx, vertical(ctx, top, bottom, '#8bba9a27', shadow), 16, top, 448, bottom - top)
+    line(ctx, '#162c36a6', 2, [[17, bottom], [463, bottom]])
   }
-  line(ctx, '#c79559', 3, [[32, 182], [448, 182]])
-  line(ctx, '#75503d', 5, [[29, 187], [451, 187]])
-  box(ctx, '#3e2826', 35, 190, 410, 13)
+
+  for (let tile = 0; tile < 18; tile++) {
+    const ridge = 109 + tile * (262 / 17)
+    const eave = 25 + tile * (430 / 17)
+    const middle = (ridge + eave) / 2
+    ctx.beginPath()
+    ctx.moveTo(ridge, 106)
+    ctx.quadraticCurveTo(middle, 152, eave, 174)
+    ctx.strokeStyle = '#152c36b8'
+    ctx.lineWidth = 3
+    ctx.stroke()
+    ctx.beginPath()
+    ctx.moveTo(ridge + 4, 108)
+    ctx.quadraticCurveTo(middle + 3, 150, eave + 5, 172)
+    ctx.strokeStyle = '#8fb09a82'
+    ctx.lineWidth = 2
+    ctx.stroke()
+  }
+  ctx.restore()
+
+  ctx.beginPath()
+  ctx.moveTo(19, 174)
+  ctx.lineTo(75, 141)
+  ctx.lineTo(110, 102)
+  ctx.quadraticCurveTo(128, 116, 153, 116)
+  ctx.lineTo(327, 116)
+  ctx.quadraticCurveTo(352, 116, 370, 103)
+  ctx.lineTo(405, 141)
+  ctx.lineTo(461, 174)
+  ctx.strokeStyle = '#83a394'
+  ctx.lineWidth = 2
+  ctx.stroke()
+  for (let tile = 0; tile < 18; tile++) {
+    const x = 25 + tile * (430 / 17)
+    oval(ctx, '#152d35', x, 176, 10, 6)
+    oval(ctx, vertical(ctx, 170, 179, '#608d7f', '#365651'), x, 174, 9, 4)
+    line(ctx, '#97af8f8c', 1, [[x - 4, 173], [x + 4, 173]])
+  }
+  box(ctx, vertical(ctx, 189, 203, '#654436', '#382825'), 35, 189, 410, 14)
+  line(ctx, '#a66b49', 5, [[29, 187], [451, 187]])
+  line(ctx, '#edb872', 2, [[31, 183], [449, 183]])
+  line(ctx, '#ddb27560', 1, [[38, 193], [442, 193]])
 }
 
 function drawSign(ctx: CanvasRenderingContext2D) {
-  box(ctx, '#382824', 118, 173, 244, 81)
-  box(ctx, '#bd7250', 118, 166, 244, 79)
-  box(ctx, '#583330', 124, 172, 232, 67)
-  box(ctx, vertical(ctx, 177, 234, '#f8d08c', '#dca368'), 129, 177, 222, 57)
+  box(ctx, '#2d2628', 115, 170, 250, 81)
+  box(ctx, vertical(ctx, 166, 245, '#b77b55', '#794236'), 118, 166, 244, 79)
+  box(ctx, '#4d2e2c', 123, 171, 234, 69)
+  box(ctx, '#b67d50', 127, 175, 226, 61)
+  box(ctx, vertical(ctx, 177, 234, '#ffe4ae', '#e5aa68'), 130, 177, 220, 57)
+  line(ctx, '#fff0c294', 1, [[132, 179], [348, 179]])
   for (const x of [141, 339]) {
-    polygon(ctx, '#975447', [[x, 197], [x + 6, 205], [x, 213], [x - 6, 205]])
-    oval(ctx, '#efc787', x, 205, 2, 2)
+    polygon(ctx, '#9a5644', [[x, 199], [x + 5, 205], [x, 211], [x - 5, 205]])
+    oval(ctx, '#f2ca83', x, 205, 1.5, 1.5)
   }
-  ctx.fillStyle = '#5d3029'
-  ctx.font = 'bold 22px Georgia, serif'
+  ctx.fillStyle = '#492422'
+  ctx.font = 'bold 24px Georgia, serif'
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
-  ctx.fillText('Huỳnh Ký Mỳ Gia', 240, 204, 185)
-  line(ctx, '#b97d51', 1, [[176, 222], [223, 222]])
-  line(ctx, '#b97d51', 1, [[257, 222], [304, 222]])
-  oval(ctx, '#b06a45', 240, 222, 3, 2)
+  ctx.fillText('Huỳnh Ký Mỳ Gia', 240, 204, 186)
+  line(ctx, '#ac6d47', 1, [[173, 223], [225, 223]])
+  line(ctx, '#ac6d47', 1, [[255, 223], [307, 223]])
+  polygon(ctx, '#a66142', [[240, 220], [245, 223], [240, 226], [235, 223]])
 }
 
 function drawKitchen(ctx: CanvasRenderingContext2D) {
-  box(ctx, '#592f2a', 41, 199, 398, 389)
-  box(ctx, vertical(ctx, 230, 510, '#9a5e49', '#e4ac72'), 66, 226, 348, 288)
-  halo(ctx, 248, 390, 195, '#ffcf8159')
+  box(ctx, '#533232', 41, 199, 398, 389)
+  box(ctx, vertical(ctx, 235, 510, '#95624e', '#be885f'), 88, 226, 304, 288)
+  halo(ctx, 237, 361, 178, '#ffd99b8c')
   for (let row = 0; row < 7; row++) {
-    const y = 277 + row * 31
-    line(ctx, '#76473355', 1.5, [[71, y], [409, y]])
-    for (let x = 92 + (row % 2) * 19; x < 406; x += 38) {
-      line(ctx, '#76473355', 1.5, [[x, y], [x, y + 31]])
+    const y = 278 + row * 31
+    line(ctx, '#804f3d62', 1, [[88, y], [392, y]])
+    line(ctx, '#f0c49240', 1, [[88, y + 1.5], [392, y + 1.5]])
+    for (let x = 100 + (row % 2) * 19; x < 391; x += 38) {
+      line(ctx, '#804f3d62', 1, [[x, y], [x, y + 31]])
     }
   }
+  polygon(ctx, vertical(ctx, 230, 510, '#643f38', '#b67a55'), [[66, 226], [88, 259], [88, 509], [66, 526]])
+  polygon(ctx, vertical(ctx, 230, 510, '#674239', '#a76c4f'), [[392, 259], [414, 226], [414, 526], [392, 509]])
+  for (let y = 309; y <= 464; y += 31) {
+    const offset = (y - 390) / 7
+    line(ctx, '#643d39a6', 1, [[66, y + offset], [88, y]])
+    line(ctx, '#623d37a6', 1, [[392, y], [414, y + offset]])
+  }
+  line(ctx, '#613d365f', 2, [[88, 283], [88, 509]])
+  line(ctx, '#613d3670', 2, [[392, 283], [392, 509]])
+  box(ctx, vertical(ctx, 299, 326, '#4d2c2964', '#4d2c2900'), 88, 299, 304, 27)
 
-  // A small moon window and shelves set the scale of the kitchen.
-  oval(ctx, '#694439', 239, 357, 60, 60)
-  oval(ctx, '#efc487', 239, 353, 57, 57)
-  oval(ctx, '#2e5556', 239, 353, 50, 50)
+  // A set-back moon window and shelf shadows add depth behind the counter.
+  oval(ctx, '#694439', 239, 357, 61, 61)
+  oval(ctx, vertical(ctx, 294, 410, '#f6d396', '#a16e4e'), 239, 353, 58, 58)
+  oval(ctx, '#754b38', 239, 353, 52, 52)
+  oval(ctx, vertical(ctx, 302, 402, '#244550', '#51746d'), 239, 353, 50, 50)
   ctx.save()
   ctx.beginPath()
   ctx.arc(239, 353, 50, 0, Math.PI * 2)
   ctx.clip()
-  polygon(ctx, '#456c64', [[185, 394], [217, 350], [241, 378], [283, 337], [298, 357], [298, 408], [185, 408]])
-  oval(ctx, '#e9b97b', 228, 335, 10, 10)
-  line(ctx, '#9a754e', 4, [[188, 353], [290, 353]])
-  line(ctx, '#9a754e', 4, [[239, 301], [239, 406]])
+  polygon(ctx, '#5d8178', [[185, 394], [217, 350], [241, 378], [283, 337], [298, 357], [298, 408], [185, 408]])
+  polygon(ctx, '#355861', [[185, 395], [218, 374], [236, 389], [268, 366], [298, 383], [298, 408], [185, 408]])
+  oval(ctx, '#e9bd84', 228, 335, 10, 10)
+  line(ctx, '#754b38', 5, [[188, 353], [290, 353]])
+  line(ctx, '#754b38', 5, [[239, 301], [239, 406]])
+  line(ctx, '#d0a16c', 1.5, [[188, 352], [290, 352]])
+  line(ctx, '#d0a16c', 1.5, [[238, 301], [238, 406]])
   ctx.restore()
-  box(ctx, '#5e3832', 77, 376, 81, 11)
-  box(ctx, '#c68b58', 75, 374, 88, 5)
+
+  polygon(ctx, '#69433848', [[75, 378], [163, 378], [153, 398], [82, 392]])
+  polygon(ctx, '#69433848', [[319, 377], [407, 377], [395, 394], [326, 398]])
+  box(ctx, '#653e34', 77, 376, 81, 11)
+  box(ctx, '#d29a65', 75, 374, 88, 5)
   for (const [x, color] of [[94, '#7c856a'], [123, '#a9624e'], [147, '#5b7769']] as const) {
     oval(ctx, '#673e34', x, 374, 12, 3)
     oval(ctx, color, x, 363, 11, 12)
     box(ctx, '#e3bb83', x - 7, 350, 14, 4)
-    line(ctx, '#f7ce9266', 1, [[x - 6, 358], [x - 7, 366]])
+    line(ctx, '#f7ce9280', 1, [[x - 6, 358], [x - 7, 366]])
   }
   box(ctx, '#654037', 324, 375, 80, 11)
-  box(ctx, '#ca915e', 319, 372, 88, 5)
+  box(ctx, '#d29a65', 319, 372, 88, 5)
   for (let y = 352; y <= 368; y += 5) {
     oval(ctx, '#755349', 364, y + 1, 24, 4)
     oval(ctx, '#dbc28f', 364, y, 24, 3)
   }
 
   for (const x of [43, 414]) {
-    box(ctx, '#824636', x, 199, 23, 383)
-    box(ctx, '#ba7253', x + 3, 203, 4, 372)
+    box(ctx, vertical(ctx, 199, 582, '#95533e', '#733e34'), x, 199, 23, 383)
+    box(ctx, '#bf7956', x + 3, 203, 3, 372)
     box(ctx, '#522f2a', x + 18, 200, 5, 380)
     box(ctx, '#a96544', x - 3, 547, 29, 16)
+    line(ctx, '#e6af774f', 1, [[x + 10, 304], [x + 10, 440]])
   }
   box(ctx, '#6a3a32', 66, 252, 348, 8)
+  line(ctx, '#cc8558', 1.5, [[66, 255], [414, 255]])
   for (const [x, w] of [[66, 106], [174, 65], [241, 65], [308, 106]]) {
-    polygon(ctx, vertical(ctx, 260, 307, '#a65141', '#753e38'), [[x, 260], [x + w, 260], [x + w - 2, 298], [x + w / 2, 304], [x + 2, 298]])
-    line(ctx, '#d0825c', 1.5, [[x + 5, 293], [x + w / 2, 299], [x + w - 5, 293]])
+    polygon(ctx, vertical(ctx, 260, 307, '#b45f4b', '#783e3a'), [[x, 260], [x + w, 260], [x + w - 2, 298], [x + w / 2, 304], [x + 2, 298]])
+    line(ctx, '#df966b', 1.5, [[x + 5, 293], [x + w / 2, 299], [x + w - 5, 293]])
     line(ctx, '#dfad75', 1, [[x + w / 2 - 4, 278], [x + w / 2, 274], [x + w / 2 + 4, 278], [x + w / 2, 282], [x + w / 2 - 4, 278]])
   }
 }
