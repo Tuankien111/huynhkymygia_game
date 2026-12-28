@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { bowlSlots, dishes, shelves, toppings } from './menu'
-import { dayOrders, matches, orderPrice, ordersPerDay, payment, ticket } from './orders'
+import { guests } from './customers'
+import { isTroublemaker } from './troubles'
+import { changeOfMind, dayOrders, matches, orderPrice, ordersPerDay, payment, ticket } from './orders'
 import { neededItems, testOrders } from './testKitchen'
 
 describe('daily orders', () => {
@@ -10,8 +12,10 @@ describe('daily orders', () => {
       const orders = dayOrders(day)
       expect(orders).toHaveLength(ordersPerDay)
       expect(new Set(orders.map(order => order.dish)).size).toBe(ordersPerDay)
-      for (const [i, order] of orders.entries()) {
-        if (i) expect(order.guestId).not.toBe(orders[i - 1].guestId)
+      expect(new Set(orders.map(order => order.guestId)).size).toBe(ordersPerDay)
+      expect(orders.some(order => isTroublemaker(order.guestId))).toBe(true)
+      for (const order of orders) {
+        if (order.trouble) expect(isTroublemaker(order.guestId)).toBe(true)
         expect(neededItems(order).length).toBeGreaterThan(0)
         expect(neededItems(order).length).toBeLessThanOrEqual(bowlSlots)
         expect(order.without.some(item => order.needs[item])).toBe(false)
@@ -23,12 +27,24 @@ describe('daily orders', () => {
       }
     }
     expect(seen.dishes.size).toBe(dishes.length)
-    expect(seen.guests.size).toBe(3)
+    expect(seen.guests.size).toBe(guests.length)
     expect(seen.requests).toEqual(new Set(['', 'gấp', 'thêm', 'không']))
   })
 
-  it('opens the first day with a plain order', () => {
-    for (let i = 0; i < 50; i++) expect(dayOrders(1)[0].request).toBe('')
+  it('opens the first day with a plain order from a calm guest', () => {
+    for (let i = 0; i < 50; i++) {
+      const [first] = dayOrders(1)
+      expect(first).toMatchObject({ request: '', trouble: false })
+      expect(isTroublemaker(first.guestId)).toBe(false)
+    }
+  })
+
+  it('changes a dish without changing the noodles in the pot', () => {
+    for (const order of testOrders) for (let i = 0; i < 20; i++) {
+      const wish = changeOfMind(order)
+      expect(wish).toMatchObject({ guestId: order.guestId, noodle: order.noodle, request: '', without: [] })
+      expect(wish.dish).not.toBe(order.dish)
+    }
   })
 
   it('handles the ends of the random range', () => {

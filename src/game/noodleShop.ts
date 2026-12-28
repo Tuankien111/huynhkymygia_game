@@ -29,7 +29,7 @@ export class NoodleShop extends Phaser.Scene {
     const paintDish = (s: ReturnType<typeof useCooking.getState>) => {
       const ctx = view.getContext()
       ctx.drawImage(counter.getSourceImage() as HTMLCanvasElement, 0, 0)
-      const waiting = s.step === 'menu' && s.phase !== 'reaction' && s.phase !== 'summary'
+      const waiting = s.step === 'menu' && (s.phase === 'ordering' || s.phase === 'cooking')
       const blanching = s.step === 'boiling' || s.step === 'overdone'
       const empty = s.step === 'menu' || blanching
       const dry = s.step === 'drained' || s.step === 'pouring'
@@ -38,7 +38,7 @@ export class NoodleShop extends Phaser.Scene {
       if (blanching) drawBlanching(ctx, noodle)
       if (s.step === 'pouring') drawPour(ctx)
       if (waiting) drawTrays(ctx, Object.keys(noodles) as Noodle[])
-      if (s.step === 'garnish') drawTrays(ctx, shelves[s.shelf].items)
+      if (s.step === 'garnish' && s.phase !== 'trouble') drawTrays(ctx, shelves[s.shelf].items)
       view.refresh()
       bowlSteam.setVisible(!empty && !dry)
     }

@@ -13,7 +13,7 @@ export const testOrders: Order[] = [
 ]
 
 export function resetKitchen() {
-  useCooking.setState({ ...useCooking.getInitialState(), day: 1, cash: 100_000, orders: testOrders, reviews: [] }, true)
+  useCooking.setState({ ...useCooking.getInitialState(), day: 1, cash: 100_000, orders: testOrders, reviews: [], debts: [] }, true)
 }
 
 export function neededItems(order: Order) {

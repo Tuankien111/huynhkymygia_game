@@ -1,5 +1,6 @@
-import { guests, type Guest, type Outcome } from './customers'
+import { guestById, guests, type Guest, type Outcome } from './customers'
 import { dishes, ingredientNames, shelves, type Ingredient, type Noodle, type Topping } from './menu'
+import { isTroublemaker, troubleChance } from './troubles'
 import { bowlBase, perfectTip, toppingPrices } from './pricing'
 
 export const ordersPerDay = 5
@@ -12,6 +13,8 @@ export type Order = {
   noodle: Noodle
   needs: Partial<Record<Topping, number>>
   without: Topping[]
+  // The guest will make a scene during this visit.
+  trouble?: boolean
 }
 
 type Random = () => number
@@ -21,6 +24,10 @@ const pick = <T>(items: readonly T[], random: Random) => items[Math.floor(random
 const isMain = (item: Topping) => [...shelves.meat.items, ...shelves.sea.items].some(main => main === item)
 
 function placeOrder(guest: Guest, dish: typeof dishes[number], random: Random, plain: boolean): Order {
+  return { ...placeDish(guest, dish, random, plain), trouble: isTroublemaker(guest.id) && random() >= 1 - troubleChance }
+}
+
+function placeDish(guest: Guest, dish: typeof dishes[number], random: Random, plain: boolean): Order {
   const needs: Order['needs'] = Object.fromEntries(dish.needs.map(item => [item, 1]))
   const order: Order = { guestId: guest.id, dish: dish.name, noodle: dish.noodle, needs, without: [], request: '' }
   if (plain || random() < .35) return order
@@ -44,15 +51,22 @@ function placeOrder(guest: Guest, dish: typeof dishes[number], random: Random, p
   return order
 }
 
-// Five visits with no dish repeated and no guest twice in a row.
+// Another dish on the same noodles, so a change of mind never wastes the pot.
+export function changeOfMind(order: Order, random: Random = Math.random): Order {
+  const dish = pick(dishes.filter(({ name, noodle }) => name !== order.dish && noodle === order.noodle), random)
+  return { ...placeDish(guestById(order.guestId), dish, random, true), trouble: order.trouble }
+}
+
+// Five different guests and dishes. The shop's first visit is a calm one.
 export function dayOrders(day: number, random: Random = Math.random): Order[] {
   const menu = [...dishes]
-  let previous: Guest['id'] | null = null
+  let waiting: Guest[] = [...guests]
   return Array.from({ length: ordersPerDay }, (_, index) => {
-    const guest = pick(guests.filter(({ id }) => id !== previous), random)
-    previous = guest.id
+    const first = day === 1 && index === 0
+    const guest = pick(first ? waiting.filter(({ id }) => !isTroublemaker(id)) : waiting, random)
+    waiting = waiting.filter(({ id }) => id !== guest.id)
     const [dish] = menu.splice(Math.floor(random() * menu.length), 1)
-    return placeOrder(guest, dish, random, day === 1 && index === 0)
+    return placeOrder(guest, dish, random, first)
   })
 }
 
