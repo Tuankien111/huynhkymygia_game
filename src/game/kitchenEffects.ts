@@ -1,29 +1,3 @@
-export function drawBurnerGlow(ctx: CanvasRenderingContext2D) {
-  ctx.save()
-  ctx.translate(72, 24)
-  ctx.scale(3, 1)
-  const spill = ctx.createRadialGradient(0, 0, 0, 0, 0, 24)
-  spill.addColorStop(0, '#ffb45883')
-  spill.addColorStop(0.38, '#f69b414d')
-  spill.addColorStop(0.72, '#ef91321b')
-  spill.addColorStop(1, '#ef913200')
-  ctx.fillStyle = spill
-  ctx.fillRect(-24, -24, 48, 48)
-  ctx.restore()
-
-  ctx.save()
-  ctx.translate(72, 24)
-  ctx.scale(7, 1)
-  const heat = ctx.createRadialGradient(0, 0, 0, 0, 0, 5)
-  heat.addColorStop(0, '#ffe2a4e0')
-  heat.addColorStop(0.38, '#ffc475b8')
-  heat.addColorStop(0.72, '#ff9f4160')
-  heat.addColorStop(1, '#ff9f4100')
-  ctx.fillStyle = heat
-  ctx.fillRect(-5, -5, 10, 10)
-  ctx.restore()
-}
-
 export function drawSteamWisp(ctx: CanvasRenderingContext2D) {
   const mist = ctx.createLinearGradient(0, 4, 0, 80)
   mist.addColorStop(0, '#fff1ce00')

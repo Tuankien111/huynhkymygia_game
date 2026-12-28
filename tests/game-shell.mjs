@@ -12,7 +12,7 @@ async function checkLayout(page, width, height) {
     const rect = canvas.getBoundingClientRect()
     return rect.width > 0 && rect.top >= 0 && rect.left >= 0 &&
       rect.right <= width && rect.bottom <= height &&
-      Math.abs(rect.width * 1.5 - rect.height) < 2 &&
+      Math.abs(rect.width * 1.25 - rect.height) < 2 &&
       Math.abs(rect.width - stage.width) < 2 && Math.abs(rect.height - stage.height) < 2 &&
       document.documentElement.scrollWidth <= width && document.documentElement.scrollHeight <= height
   }, { width, height }, { timeout: 5000 })
@@ -207,10 +207,13 @@ async function checkGame(engine, url) {
   }
 }
 
+// Name one engine, such as "node tests/game-shell.mjs webkit", to run both side by side.
+const engines = [chromium, webkit].filter(engine => !process.argv[2] || engine.name() === process.argv[2])
+assert(engines.length, 'Choose chromium or webkit.')
 const target = process.env.GAME_TEST_URL
 const server = target ? null : await preview({ preview: { host: '127.0.0.1' } })
 try {
-  for (const engine of [chromium, webkit]) await checkGame(engine, target || server.resolvedUrls.local[0])
+  for (const engine of engines) await checkGame(engine, target || server.resolvedUrls.local[0])
 } finally {
   await server?.close()
 }

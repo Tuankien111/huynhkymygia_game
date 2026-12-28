@@ -21,7 +21,13 @@ const outcomeLabels: Record<Outcome, string> = {
 }
 
 export function Station() {
-  const step = useCooking(s => s.step)
+  const { step, added, add } = useCooking()
+  if (step === 'garnish') return <div className="ingredient-trays">
+    {toppingKeys.map(item => <button key={item} type="button" disabled={added.includes(item)}
+      aria-label={'Thêm ' + toppings[item] + ' từ khay'} onClick={() => add(item)}>
+      <span>{added.includes(item) ? '✓' : '+'}</span>
+    </button>)}
+  </div>
   const pot = step === 'ready' || step === 'boiling'
   if (!pot && step !== 'drained') return null
   return <button type="button" className={`station ${pot ? 'pot' : 'dish'}`}
@@ -90,7 +96,7 @@ function Menu() {
         {inShift ? 'Nấu tự do' : 'Vào ca phục vụ'}
       </button>
       {inShift && reviews.length > 0 && <ReviewButton />}
-      <p>Nấu thử không ảnh hưởng tiền quán.</p>
+      {!hint && <p>Nấu thử không ảnh hưởng tiền quán.</p>}
     </div>}
   </section>
 }
@@ -228,7 +234,7 @@ export function Cooking() {
     <div className="section-label">Đã hoàn thành</div>
     <Bowl recipe={s.recipe}/>
     <h2>{recipe.name}</h2>
-    <p>{s.perfect ? 'Mì vừa chín tới, dai ngon!' : 'Tô mì nóng hổi đã sẵn sàng!'}</p>
+    <p>{s.perfect ? 'Mì vừa chín tới, dai ngon!' : 'Tô mì nóng hổi, mèo cũng thèm!'}</p>
     <button className="primary" onClick={act}>Nấu tô tiếp theo</button>
   </section>
 
@@ -259,7 +265,7 @@ export function Cooking() {
         <p>Chạm vào nồi để trụng mì.<br/>Vớt khi kim vào vùng xanh. Canh giữa ngôi sao để mì ngon nhất.</p>
       </>}
       {step === 'boiling' && <BlanchMeter startedAt={startedAt} hint={s.hint} />}
-      {step === 'overdone' && <p role="alert"><b>Mì đã quá mềm!</b><br/>Thử lại và vớt khi kim vào vùng xanh.</p>}
+      {step === 'overdone' && <p role="alert"><b>Ôi, mì thành cháo rồi!</b><br/>Thử lại và vớt khi kim vào vùng xanh.</p>}
       {(step === 'drained' || step === 'pouring') && <>
         <Bowl recipe={s.recipe} />
         <p role="status">{s.perfect ? 'Vớt chuẩn! Mì vừa chín tới.' : 'Đã vớt mì ra tô.'}<br/>{step === 'drained' ? 'Chạm vào tô để chan nước dùng.' : 'Nước dùng đang được chan vào tô.'}</p>
