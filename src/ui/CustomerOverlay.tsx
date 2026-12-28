@@ -1,0 +1,75 @@
+import { useEffect, useState } from 'react'
+import { recipes, useCooking } from '../core/cooking'
+import { guests, type Guest, type GuestMood, type Outcome } from '../core/customers'
+import { CustomerPortrait } from './CustomerPortrait'
+
+const reactions: Record<Outcome, string> = {
+  perfect: 'Mì chín tới, ngon quá!',
+  served: 'Cảm ơn, tô mì ngon lắm!',
+  missed: 'Tôi phải đi rồi.',
+}
+
+type CustomerCardProps = {
+  guest: Guest
+  guestIndex: number
+  mood: GuestMood
+  message: string
+  remaining?: number
+}
+
+function CustomerCard({ guest, guestIndex, mood, message, remaining }: CustomerCardProps) {
+  return <div className="customer-overlay">
+    <div className="customer-overlay__portrait" aria-hidden="true">
+      <CustomerPortrait guest={guest} mood={mood} />
+    </div>
+    <div className="customer-bubble" data-mood={mood}>
+      <div className="customer-bubble__heading">
+        <strong>{guest.name}</strong>
+        <span>{guestIndex + 1}/{guests.length}</span>
+      </div>
+      <p role="status">{message}</p>
+      {remaining !== undefined && <div className="customer-patience">
+        <meter aria-label="Thời gian khách còn chờ" min={0} max={guest.patienceMs / 1000} value={remaining} />
+        <span>{remaining} giây</span>
+      </div>}
+    </div>
+  </div>
+}
+
+const secondsLeft = (deadline: number) => Math.max(0, Math.ceil((deadline - performance.now()) / 1000))
+
+function WaitingCustomer({ guest, guestIndex, deadline }: { guest: Guest; guestIndex: number; deadline: number }) {
+  const [remaining, setRemaining] = useState(() => secondsLeft(deadline))
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setRemaining(secondsLeft(deadline)), 200)
+    return () => window.clearInterval(timer)
+  }, [deadline])
+
+  const mood = remaining * 1000 <= guest.patienceMs / 4 ? 'impatient' : 'waiting'
+  return <CustomerCard guest={guest} guestIndex={guestIndex} mood={mood}
+    message={recipes[guest.recipe].name} remaining={remaining} />
+}
+
+export function CustomerOverlay() {
+  const mode = useCooking(s => s.mode)
+  const phase = useCooking(s => s.phase)
+  const guestIndex = useCooking(s => s.guestIndex)
+  const deadline = useCooking(s => s.deadline)
+  const outcome = useCooking(s => s.results[s.results.length - 1])
+
+  if (mode === 'practice' || phase === 'summary') return null
+  const guest = guests[guestIndex]
+
+  if (phase === 'cooking' && deadline !== null) {
+    return <WaitingCustomer key={deadline} guest={guest} guestIndex={guestIndex} deadline={deadline} />
+  }
+
+  if (phase === 'reaction') {
+    return <CustomerCard guest={guest} guestIndex={guestIndex} mood={outcome === 'missed' ? 'sad' : 'happy'}
+      message={reactions[outcome]} />
+  }
+
+  return <CustomerCard guest={guest} guestIndex={guestIndex} mood="waiting"
+    message={`Cho tôi một tô ${recipes[guest.recipe].name.toLowerCase()}.`} />
+}

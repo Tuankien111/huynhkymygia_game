@@ -77,6 +77,7 @@ h1 { font-size: clamp(1.6rem, 3.5vw, 2.25rem); text-shadow: 0 2px 2px #0006; lin
 .day-hud svg { width: 1.45rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round }
 .game-stage {
   position: relative;
+  container-type: inline-size;
   width: var(--stage);
   aspect-ratio: 2 / 3;
   border-radius: 1.1rem;
@@ -90,6 +91,7 @@ h1 { font-size: clamp(1.6rem, 3.5vw, 2.25rem); text-shadow: 0 2px 2px #0006; lin
 .game-stage canvas { display: block }
 .station {
   position: absolute;
+  z-index: 2;
   top: 50%;
   width: 33%;
   height: 21%;
@@ -108,6 +110,89 @@ h1 { font-size: clamp(1.6rem, 3.5vw, 2.25rem); text-shadow: 0 2px 2px #0006; lin
   border-radius: 50%;
   box-shadow: 0 2px 8px #5f240e80;
 }
+.customer-overlay {
+  position: absolute;
+  z-index: 1;
+  inset: auto 4% 2.5%;
+  display: flex;
+  align-items: end;
+  gap: clamp(4px, 2.4cqw, 12px);
+  pointer-events: none;
+}
+.customer-overlay__portrait {
+  flex: 0 0 27%;
+  min-width: 0;
+  max-width: 7.75rem;
+  filter: drop-shadow(0 3px 3px #29160a80);
+}
+.customer-overlay__portrait > * {
+  display: block;
+  width: 100%;
+  margin: 0;
+}
+.customer-bubble {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  margin-bottom: 2%;
+  padding: clamp(4px, 1.85cqw, 10px) clamp(6px, 2.3cqw, 12px);
+  border: 1px solid #ab6b3b;
+  border-radius: clamp(6px, 2.5cqw, 12px);
+  background: linear-gradient(135deg, #fff6da, #f5daa4);
+  color: #49291f;
+  box-shadow: inset 0 0 0 2px #fff3d2, 0 2px 8px #25140f80;
+}
+.customer-bubble::before {
+  content: '';
+  position: absolute;
+  right: calc(100% - 2px);
+  bottom: 23%;
+  width: clamp(4px, 1.7cqw, 8px);
+  aspect-ratio: 1;
+  rotate: 45deg;
+  border-bottom: 1px solid #ab6b3b;
+  border-left: 1px solid #ab6b3b;
+  background: #fff1ce;
+}
+.customer-bubble__heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .25rem;
+  color: #72301f;
+  line-height: 1.1;
+}
+.customer-bubble__heading strong { font-size: clamp(.82rem, 5.6cqw, 1.5rem) }
+.customer-bubble__heading span, .customer-patience span {
+  font-size: clamp(.65rem, 3.65cqw, .88rem);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.customer-bubble p {
+  margin-top: .2em;
+  font-size: clamp(.75rem, 4.6cqw, 1.13rem);
+  font-weight: 600;
+  line-height: 1.2;
+}
+.customer-patience {
+  display: flex;
+  align-items: center;
+  gap: .35rem;
+  margin-top: .2em;
+  line-height: 1.15;
+}
+.customer-patience meter {
+  flex: 1 1 0;
+  min-width: 0;
+  height: clamp(.45rem, 2.1cqw, .65rem);
+}
+.customer-patience meter::-webkit-meter-bar { background: #dec599; border: 0; border-radius: 10px }
+.customer-patience meter::-webkit-meter-optimum-value { background: #367352; border-radius: 10px }
+.customer-patience meter::-moz-meter-bar { background: #367352; border-radius: 10px }
+.customer-bubble[data-mood='impatient'] .customer-patience { color: #9d301b }
+.customer-bubble[data-mood='impatient'] meter::-webkit-meter-optimum-value { background: #ad4228 }
+.customer-bubble[data-mood='impatient'] meter::-moz-meter-bar { background: #ad4228 }
 @media (prefers-reduced-motion: no-preference) {
   .station svg { animation: bob .85s ease-in-out infinite alternate }
   @keyframes bob { to { transform: translateY(5px) } }
@@ -166,6 +251,43 @@ h2 { font-size: clamp(1.55rem, 2.55vw, 1.9rem); color: #61291d; line-height: 1.1
 .cooking,.result { display: flex; flex-direction: column; min-height: 24rem; gap: 1rem; justify-content: center }
 .cook-heading,.steps,.scale,.toppings { display: flex; justify-content: space-between; align-items: center }
 .restart { text-decoration: underline; text-underline-offset: .22rem; font-size: .85rem; color: #733b26; padding-block: .5rem }
+.service-menu .order-hint {
+  min-height: 1.35em;
+  margin-top: .5rem;
+  color: #94311e;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.service-switch {
+  align-self: center;
+  min-height: 28px;
+  margin-top: .4rem;
+  padding: .2rem .75rem;
+  font-weight: 700;
+}
+.service-result .bowl { width: 6rem }
+.shift-summary h2 { font-family: "Times New Roman", serif }
+.shift-summary__list {
+  display: grid;
+  gap: .3rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.shift-summary__list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  padding: .38rem .6rem;
+  border: 1px solid #bd8854;
+  border-radius: .5rem;
+  background: #fff3d7;
+  font-size: .9rem;
+  font-weight: 650;
+}
+.shift-summary__outcome { color: var(--jade); text-align: right }
+.shift-summary__outcome--missed { color: #94311e }
 .steps { list-style: none; padding: 0; margin: 0; gap: .3rem; color: #866543; font-size: .77rem; font-weight: 650 }
 .steps li { display: flex; align-items: center; gap: .25rem }
 .steps span {
@@ -249,11 +371,17 @@ h2 { font-size: clamp(1.55rem, 2.55vw, 1.9rem); color: #61291d; line-height: 1.1
   .recipe { display: grid; justify-items: center; text-align: center; padding: 6px 1px; gap: .25rem }
   .recipe .bowl { width: min(100%, 10svh); margin: auto }
   .recipe strong { font-size: clamp(.88rem, 3.8vw, 1.07rem); line-height: 1.2 }
+  .service-menu { gap: 0 }
+  .service-menu .recipe .bowl { width: min(100%, 7svh, 3.7rem) }
+  .service-menu .order-hint { margin-top: .4rem }
+  .service-switch { margin-top: .22rem }
   h2 { font-size: 1.35rem }
   .primary { font-size: .94rem; min-height: 40px }
   .restart { padding-block: .2rem }
   .result { gap: .8rem }
   .result .section-label { display: flex; margin: 0 }
+  .shift-summary { gap: .3rem }
+  .shift-summary__list li { padding: .14rem .55rem; font-size: .85rem }
   .toppings button { padding: 3px 0; display: flex; align-items: center; justify-content: center; height: 40px; font-size: .74rem }
   .garnish { margin: 0; width: 1.7rem }
   .instruction { gap: .3rem }
@@ -270,7 +398,7 @@ h2 { font-size: clamp(1.55rem, 2.55vw, 1.9rem); color: #61291d; line-height: 1.1
   .game-shell {
     --stage: min(40vw, (100svh - 2rem) * 2 / 3);
     grid-template-columns: var(--stage) minmax(0, 22rem);
-    grid-template-rows: 2.3rem auto;
+    grid-template-rows: 1.6rem auto;
     padding-block: .65rem;
     gap: .55rem 1.25rem;
     width: 94%;
@@ -288,6 +416,10 @@ h2 { font-size: clamp(1.55rem, 2.55vw, 1.9rem); color: #61291d; line-height: 1.1
   .recipe .bowl { width: min(20%, 16svh) }
   .recipe { padding: 2px 8px; gap: .5rem }
   .recipe small { margin-top: 1px }
+  .service-menu .recipes { gap: .36rem }
+  .service-menu .recipe .bowl { width: min(16%, 12svh) }
+  .service-menu .order-hint { margin-top: .4rem }
+  .service-switch { margin-top: .2rem }
   .restart { padding-block: .15rem }
   .primary { min-height: 40px }
   .instruction { min-height: 5.4rem; gap: 6px }
