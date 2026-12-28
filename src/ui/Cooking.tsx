@@ -1,6 +1,10 @@
 import { useEffect, useState } from 'react'
+import { useGameStore } from '../core'
+import { statement } from '../core/accounts'
 import { allAdded, blanch, pourDuration, recipes, toppings, useCooking, type Recipe, type Topping } from '../core/cooking'
 import { guests, type Outcome } from '../core/customers'
+import { money, prices } from '../core/pricing'
+import { DailyReport } from './DailyReport'
 import { Bowl, Garnish } from './FoodArt'
 
 const act = () => useCooking.getState().act(performance.now())
@@ -48,8 +52,9 @@ function BlanchMeter({ startedAt, hint }: { startedAt: number; hint: string }) {
 }
 
 function Menu() {
-  const { mode, choose, hint, practice, startShift } = useCooking()
+  const { mode, phase, guestIndex, choose, hint, practice, startShift } = useCooking()
   const inShift = mode === 'shift'
+  const canSwitch = !inShift || (phase === 'ordering' && guestIndex === 0)
 
   return <section className="cookbook service-menu">
     <div className="section-label">Thực đơn</div>
@@ -59,39 +64,21 @@ function Menu() {
         <Bowl recipe={id}/>
         <span><strong>{recipes[id].name}</strong>
         <small>{recipes[id].needs.map(item => toppings[item]).join(' · ')}</small></span>
-        <span className="arrow" aria-hidden="true">›</span>
+        <span className="recipe__price">{money(prices[id].price)}</span>
       </button>)}
     </div>
     {inShift && <p className="order-hint" role="status">{hint}</p>}
-    <button type="button" className="restart service-switch" onClick={inShift ? practice : startShift}>
-      {inShift ? 'Nấu tự do' : 'Vào ca phục vụ'}
-    </button>
-  </section>
-}
-
-function ShiftSummary({ results, startShift }: { results: Outcome[]; startShift: () => void }) {
-  const missed = results.filter(outcome => outcome === 'missed').length
-
-  return <section className="cookbook result shift-summary" aria-labelledby="shift-summary-title">
-    <h2 id="shift-summary-title">Kết quả ca</h2>
-    <p>Đã phục vụ <strong>{results.length - missed}</strong><span aria-hidden="true"> · </span> Lỡ <strong>{missed}</strong></p>
-    <ol className="shift-summary__list">
-      {guests.map((guest, index) => {
-        const outcome = results[index]
-
-        return <li key={guest.id}>
-          <span>{guest.name}</span>
-          <span className={`shift-summary__outcome shift-summary__outcome--${outcome}`}>
-            {outcomeLabels[outcome]}
-          </span>
-        </li>
-      })}
-    </ol>
-    <button type="button" className="primary" onClick={startShift}>Ca mới</button>
+    {canSwitch && <div className="practice-option">
+      <button type="button" className="restart service-switch" onClick={inShift ? practice : startShift}>
+        {inShift ? 'Nấu tự do' : 'Vào ca phục vụ'}
+      </button>
+      <p>Nấu thử không ảnh hưởng tiền quán.</p>
+    </div>}
   </section>
 }
 
 export function Cooking() {
+  const cash = useGameStore(state => state.cash)
   const s = useCooking()
   const { step, startedAt, mode, phase, deadline } = s
   const inShift = mode === 'shift'
@@ -121,14 +108,23 @@ export function Cooking() {
     return () => window.clearTimeout(timer)
   }, [mode, phase, deadline])
 
-  if (inShift && phase === 'summary') return <ShiftSummary results={s.results} startShift={s.startShift} />
+  if (inShift && phase === 'summary') return <DailyReport />
   if (inShift && phase === 'reaction') {
-    const outcome = s.results[s.results.length - 1]
+    const line = statement(s.results, cash).lines[s.guestIndex]
     return <section className="cookbook result service-result">
-      <div className="section-label">Kết quả món</div>
-      <h2 role="status">{outcomeLabels[outcome]}</h2>
-      <Bowl recipe={s.recipe} />
-      <p>{recipe.name}</p>
+      <Bowl recipe={line.recipe} />
+      <div>
+        <h2 role="status">{outcomeLabels[line.outcome]}</h2>
+        <p>{recipes[line.recipe].name}</p>
+      </div>
+      <dl className="order-settlement">
+        <div><dt>Tiền bán</dt><dd>{money(line.sale)}</dd></div>
+        {line.tip > 0 && <div><dt>Tiền boa</dt><dd>{money(line.tip)}</dd></div>}
+        <div><dt>Nguyên liệu</dt><dd>{money(-line.cost)}</dd></div>
+        <div className="order-settlement__net" data-negative={line.net < 0}>
+          <dt>Lãi/lỗ món</dt><dd>{money(line.net)}</dd>
+        </div>
+      </dl>
       <button type="button" className="primary" onClick={s.nextGuest}>
         {s.guestIndex === guests.length - 1 ? 'Xem kết quả' : 'Khách tiếp theo'}
       </button>
