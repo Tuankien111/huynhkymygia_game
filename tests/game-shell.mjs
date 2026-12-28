@@ -19,6 +19,24 @@ async function checkLayout(page, width, height) {
   assert.equal(await page.locator('canvas').count(), 1)
 }
 
+async function cookBowl(page) {
+  await page.getByRole('button', { name: /Mì đặc biệt/ }).click()
+  await page.getByRole('button', { name: 'Trụng mì', exact: true }).click()
+  await page.getByText('Vớt ngay để mì dai ngon!').waitFor({ timeout: 7000 })
+  await page.getByRole('button', { name: 'Vớt mì', exact: true }).click()
+  await page.getByRole('button', { name: 'Chan nước vào tô' }).click()
+  const finish = page.getByRole('button', { name: 'Hoàn thành', exact: true })
+  await finish.waitFor({ timeout: 4000 })
+  assert(await finish.isDisabled())
+  for (const item of ['Cải thìa', 'Xá xíu', 'Trứng']) {
+    await page.getByRole('button', { name: item, exact: true }).click()
+  }
+  await finish.click()
+  await page.getByRole('button', { name: 'Nấu tô tiếp theo' }).click()
+  assert.match(await page.locator('.day-hud').textContent(), /1 tô/)
+  assert.equal(await page.locator('canvas').count(), 1)
+}
+
 async function checkGame(engine, url) {
   const browser = await engine.launch()
   try {
@@ -40,6 +58,7 @@ async function checkGame(engine, url) {
         console.log(engine.name(), width, height)
         await checkLayout(page, width, height)
       }
+      if (mobile) await cookBowl(page)
       await page.close()
     }
     assert.deepEqual(errors, [])
