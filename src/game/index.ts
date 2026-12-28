@@ -34,9 +34,11 @@ export function mountGame(host: HTMLElement): () => void {
     scene: new NoodleShop(reduceMotion),
   })
 
-  // The layout can change without a browser window resize.
+  // On rotation Phaser may have read the new bounds but still use the old canvas size.
   const observer = new ResizeObserver(() => {
-    if (game.isBooted && game.scale.getParentBounds()) game.scale.refresh()
+    if (!game.isBooted) return
+    game.scale.getParentBounds()
+    game.scale.refresh()
   })
   observer.observe(surface)
 

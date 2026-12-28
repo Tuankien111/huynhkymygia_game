@@ -1,0 +1,56 @@
+import assert from 'node:assert/strict'
+import { chromium, webkit } from 'playwright'
+import { preview } from 'vite'
+
+async function checkLayout(page, width, height) {
+  await page.setViewportSize({ width, height })
+  // The browser updates the layout and Phaser resizes its canvas on separate frames.
+  await page.waitForFunction(({ width, height }) => {
+    const canvas = document.querySelector('.game-stage canvas')
+    if (!canvas || innerWidth !== width || innerHeight !== height) return false
+    const stage = document.querySelector('.game-stage__host').getBoundingClientRect()
+    const rect = canvas.getBoundingClientRect()
+    return rect.width > 0 && rect.top >= 0 && rect.left >= 0 &&
+      rect.right <= width && rect.bottom <= height &&
+      Math.abs(rect.width * 1.5 - rect.height) < 2 &&
+      Math.abs(rect.width - stage.width) < 2 && Math.abs(rect.height - stage.height) < 2 &&
+      document.documentElement.scrollWidth <= width && document.documentElement.scrollHeight <= height
+  }, { width, height }, { timeout: 5000 })
+  assert.equal(await page.locator('canvas').count(), 1)
+}
+
+async function checkGame(engine, url) {
+  const browser = await engine.launch()
+  try {
+    const errors = []
+    for (const mobile of [true, false]) {
+      const page = await browser.newPage({
+        viewport: mobile ? { width: 390, height: 844 } : { width: 1366, height: 768 },
+        isMobile: mobile,
+        hasTouch: mobile,
+      })
+      page.on('pageerror', error => errors.push(error.message))
+      await page.goto(url)
+      assert.equal(await page.locator('h1').textContent(), 'Huỳnh Ký Mỳ Gia')
+      assert.equal(await page.locator('.day-hud__value').textContent(), '1')
+      const sizes = mobile
+        ? [[390, 844], [844, 390], [390, 844], [320, 568], [568, 320], [375, 667], [480, 640]]
+        : [[1366, 768]]
+      for (const [width, height] of sizes) {
+        console.log(engine.name(), width, height)
+        await checkLayout(page, width, height)
+      }
+      await page.close()
+    }
+    assert.deepEqual(errors, [])
+  } finally {
+    await browser.close()
+  }
+}
+
+const server = await preview({ preview: { host: '127.0.0.1' } })
+try {
+  for (const engine of [chromium, webkit]) await checkGame(engine, server.resolvedUrls.local[0])
+} finally {
+  await server.close()
+}

@@ -68,6 +68,8 @@ body {
 .game-stage {
   box-sizing: border-box;
   position: relative;
+  inline-size: min(100%, max(12rem, (100svh - 7.5rem) * 2 / 3));
+  margin-inline: auto;
   aspect-ratio: 2 / 3;
   overflow: hidden;
   border: 1px solid #d5a461;
@@ -89,5 +91,28 @@ body {
 @media (min-width: 36rem) {
   .game-shell {
     inline-size: clamp(22rem, calc((100svh - 8rem) * 2 / 3 + 2.5rem), 30rem);
+  }
+}
+
+@media (orientation: landscape) and (min-width: 30rem) and (max-height: 38rem) {
+  .game-shell {
+    display: grid;
+    grid-template-columns: minmax(0, 17rem) calc((100svh - 2rem) * 2 / 3);
+    justify-content: center;
+    align-items: center;
+    gap: 1.5rem;
+    inline-size: 100%;
+    padding: 1rem;
+  }
+
+  .game-header {
+    flex-direction: column;
+    justify-content: center;
+    margin: 0;
+    text-align: center;
+  }
+
+  .game-stage {
+    inline-size: 100%;
   }
 }
