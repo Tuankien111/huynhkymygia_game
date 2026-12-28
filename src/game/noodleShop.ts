@@ -1,122 +1,80 @@
 import Phaser from 'phaser'
-import { useCooking } from '../core/cooking'
-import { drawBurnerGlow, drawSteamWisp } from './kitchenEffects'
-import { drawBlanching, drawLantern, drawNoodles, drawPour, drawShop, SHOP_HEIGHT, SHOP_WIDTH } from './shopArt'
+import { recipes, useCooking } from '../core/cooking'
+import { drawSteamWisp } from './kitchenEffects'
+import { drawBlanching, drawNoodles, drawPour, drawShop, SHOP_HEIGHT, SHOP_WIDTH } from './shopArt'
+import { guests } from '../core/customers'
+import stall from './noodle-stall.webp'
 
 export { SHOP_HEIGHT, SHOP_WIDTH } from './shopArt'
-
-const STEAM_SOURCES = [
-  { x: 126, y: 434, rise: 57, scale: 1 },
-  { x: 290, y: 445, rise: 39, scale: 0.78 },
-]
-const STEAM_PHASES = [0.14, 0.42, 0.7]
 
 export class NoodleShop extends Phaser.Scene {
   constructor(private readonly reduceMotion: boolean) {
     super('noodle-shop')
   }
 
+  preload() {
+    this.load.image('stall', stall)
+  }
+
   create() {
-    this.paintTexture('shop', SHOP_WIDTH, SHOP_HEIGHT, drawShop)
-    this.paintTexture('lantern', 64, 100, drawLantern)
-    this.paintTexture('burner-glow', 144, 48, drawBurnerGlow)
-    this.paintTexture('steam-wisp', 56, 84, drawSteamWisp)
-
-    this.add.image(0, 0, 'shop').setOrigin(0)
-    const burnerGlow = this.add.image(126, 494, 'burner-glow')
-    if (!this.reduceMotion) {
-      this.tweens.add({
-        targets: burnerGlow,
-        alpha: 0.84,
-        ease: 'Sine.inOut',
-        duration: 1450,
-        yoyo: true,
-        repeat: -1,
-      })
-    }
-
-    for (const [index, x] of [76, 404].entries()) {
-      const lantern = this.add.image(x, 184, 'lantern').setOrigin(0.5, 0)
-      if (!this.reduceMotion) {
-        const angle = index === 0 ? -2 : 2
-        lantern.setAngle(angle)
-        this.tweens.add({
-          targets: lantern,
-          angle: -angle,
-          ease: 'Sine.inOut',
-          duration: 2000 + index * 320,
-          yoyo: true,
-          repeat: -1,
-        })
-      }
-    }
-
-    // Only repaint the changing food layer when the player advances a step.
-    const dish = this.textures.createCanvas('dish', SHOP_WIDTH, SHOP_HEIGHT)
-      ?? this.textures.get('dish') as Phaser.Textures.CanvasTexture
-    this.add.image(0, 0, 'dish').setOrigin(0)
+    const counter = this.textures.createCanvas('counter', SHOP_WIDTH, SHOP_HEIGHT)!
+    const counterCtx = counter.getContext()
+    counterCtx.drawImage(this.textures.get('stall').getSourceImage() as HTMLImageElement, 0, 0, SHOP_WIDTH, SHOP_HEIGHT)
+    drawShop(counterCtx)
+    // One opaque layer holds the stall, counter and dish. Copying three full-size layers
+    // on every frame stalls browsers without canvas acceleration.
+    const view = this.textures.createCanvas('view', SHOP_WIDTH, SHOP_HEIGHT)!
+    this.add.image(0, 0, 'view').setOrigin(0)
     const bowlSteam = this.add.container()
-    const paintDish = (state: ReturnType<typeof useCooking.getState>) => {
-      const ctx = dish.getContext()
-      ctx.clearRect(0, 0, SHOP_WIDTH, SHOP_HEIGHT)
-      const { step, added } = state
-      const preview = step === 'menu' && state.mode === 'practice'
-      const empty = (step === 'menu' && !preview) || ['ready', 'boiling', 'overdone'].includes(step)
-      const dry = step === 'drained' || step === 'pouring'
-      drawNoodles(ctx, empty ? 'empty' : dry ? 'dry' : 'soup',
-        preview ? ['egg', 'pork', 'greens'] : added)
-      if (step === 'boiling' || step === 'overdone') drawBlanching(ctx)
-      if (step === 'pouring') drawPour(ctx)
-      dish.refresh()
+    const paintDish = (s: ReturnType<typeof useCooking.getState>) => {
+      const ctx = view.getContext()
+      ctx.drawImage(counter.getSourceImage() as HTMLCanvasElement, 0, 0)
+      const preview = s.step === 'menu' && s.phase === 'ordering'
+      const recipe = s.mode === 'practice' ? 'special' : guests[s.guestIndex].recipe
+      const empty = (s.step === 'menu' && !preview) || ['ready', 'boiling', 'overdone'].includes(s.step)
+      const dry = s.step === 'drained' || s.step === 'pouring'
+      drawNoodles(ctx, empty ? 'empty' : dry ? 'dry' : 'soup', preview ? recipes[recipe].needs : s.added)
+      if (s.step === 'boiling' || s.step === 'overdone') drawBlanching(ctx)
+      if (s.step === 'pouring') drawPour(ctx)
+      view.refresh()
       bowlSteam.setVisible(!empty && !dry)
     }
     paintDish(useCooking.getState())
     const unsubscribe = useCooking.subscribe((state, prev) => {
-      if (state.step !== prev.step || state.added !== prev.added || state.mode !== prev.mode) paintDish(state)
+      if (state.step !== prev.step || state.added !== prev.added || state.mode !== prev.mode ||
+          state.phase !== prev.phase || state.guestIndex !== prev.guestIndex) paintDish(state)
     })
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, unsubscribe)
     this.events.once(Phaser.Scenes.Events.DESTROY, unsubscribe)
 
-    for (const [sourceIndex, { x, y, rise, scale }] of STEAM_SOURCES.entries()) {
-      for (const [index, phase] of STEAM_PHASES.entries()) {
-        const direction = index === 1 ? -1 : 1
-        const wisp = this.add.image(x, y, 'steam-wisp').setOrigin(0.5, 0.95)
-        if (sourceIndex === 1) bowlSteam.add(wisp)
-        wisp.setFlipX(direction < 0)
-
-        const positionSteam = (progress: number) => {
-          // The hot plume fans outward and dissipates as it rises.
-          const drift = direction * progress * (9 + index * 4)
-          wisp
-            .setPosition(x + drift + Math.sin(progress * Math.PI) * (index - 1) * 5, y - progress * rise)
-            .setScale(scale * (0.42 + progress * 0.67), scale * (0.34 + progress * 0.29))
-            .setAlpha(Math.sin(Math.PI * progress) * (0.88 - progress * 0.38))
+    const steam = this.textures.createCanvas('steam', 56, 84)!
+    drawSteamWisp(steam.getContext())
+    steam.refresh()
+    for (const [index, x] of [232, 690].entries()) {
+      for (const [i, phase] of [.14, .42, .7].entries()) {
+        const wisp = this.add.image(x, 0, 'steam').setOrigin(.5, .95)
+        if (index === 1) bowlSteam.add(wisp)
+        wisp.setFlipX(i === 1)
+        const position = (p: number) => {
+          wisp.setPosition(x + (i - 1) * (24 + p * 24) + 6 * Math.sin(p * 6),
+            (index ? 785 : 750) - p * 112)
+            .setScale(.6 + p * .6, .68 + p * .55)
+            .setAlpha(Math.sin(Math.PI * p) * .98)
         }
-        positionSteam(phase)
-
-        if (!this.reduceMotion) {
-          this.tweens.addCounter({
-            from: 0,
-            to: 1,
-            duration: 3400 + rise * 9,
-            repeat: -1,
-            onUpdate: (tween) => positionSteam(((tween.getValue() ?? 0) + phase) % 1),
-          })
-        }
+        position(phase)
+        if (!this.reduceMotion) this.tweens.addCounter({
+          from: 0, to: 1, duration: 2800 + index * 300, repeat: -1,
+          onUpdate: tween => position(((tween.getValue() ?? 0) + phase) % 1),
+        })
       }
     }
-  }
-
-  private paintTexture(
-    key: string,
-    width: number,
-    height: number,
-    paint: (context: CanvasRenderingContext2D) => void,
-  ) {
-    if (this.textures.exists(key)) return
-    const texture = this.textures.createCanvas(key, width, height)
-    if (!texture) throw new Error(`Unable to create shop texture "${key}"`)
-    paint(texture.getContext())
-    texture.refresh()
+    // Small highlights over the broth and the cat's bell-like exclamation marks.
+    for (const [x, y] of [[179, 743], [257, 724], [660, 460], [623, 496]]) {
+      const star = this.add.star(x, y, 4, 5, 15, 0xfff997).setStrokeStyle(2, 0xff9e45)
+      if (!this.reduceMotion) this.tweens.add({
+        targets: star, scale: .4, alpha: .1, duration: 580 + x % 350,
+        yoyo: true, repeat: -1, ease: 'Sine.inOut',
+      })
+    }
   }
 }

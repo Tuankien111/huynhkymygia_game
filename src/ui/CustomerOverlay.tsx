@@ -6,7 +6,7 @@ import { ReviewButton } from './ReviewBook'
 import { CustomerPortrait } from './CustomerPortrait'
 
 const reactions: Record<Outcome, string> = {
-  perfect: 'Mì chín tới, ngon quá!',
+  perfect: 'Hết sạch cả nước!',
   served: 'Cảm ơn, tô mì ngon lắm!',
   missed: 'Tôi phải đi rồi.',
 }
@@ -21,7 +21,7 @@ type CustomerCardProps = {
 }
 
 function CustomerCard({ guest, guestIndex, mood, message, remaining, review }: CustomerCardProps) {
-  return <div className="customer-overlay">
+  return <div className="customer-overlay" data-mood={mood} data-review={!!review}>
     <div className="customer-overlay__portrait" aria-hidden="true">
       <CustomerPortrait guest={guest} mood={mood} />
     </div>
@@ -80,7 +80,7 @@ export function CustomerOverlay() {
   }
 
   if (phase === 'reaction') {
-    const deliveryMessage = outcome === 'missed' ? 'Đơn đã hủy.' : 'Chú nhận được mì rồi!'
+    const deliveryMessage = outcome === 'missed' ? 'Đơn đã hủy.' : 'Mì tới rồi nè!'
     return <CustomerCard guest={guest} guestIndex={guestIndex} mood={outcome === 'missed' ? 'sad' : 'happy'}
       message={isDelivery(guest) ? deliveryMessage : reactions[outcome]} review={latest} />
   }

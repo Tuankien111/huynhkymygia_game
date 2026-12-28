@@ -8,7 +8,7 @@ export function mountGame(host: HTMLElement): () => void {
     height: '100%',
     aspectRatio: `${SHOP_WIDTH} / ${SHOP_HEIGHT}`,
     overflow: 'hidden',
-    background: '#172a2c',
+    background: '#ffeece',
   })
   host.appendChild(surface)
 
@@ -24,8 +24,10 @@ export function mountGame(host: HTMLElement): () => void {
     canvas,
     width: SHOP_WIDTH,
     height: SHOP_HEIGHT,
-    backgroundColor: '#172a2c',
+    backgroundColor: '#ffeece',
     audio: { noAudio: true },
+    // Steam and sparkles look the same at 30 fps, leaving slower phones time for input.
+    fps: { limit: 30 },
     scale: {
       mode: Phaser.Scale.FIT,
       autoCenter: Phaser.Scale.CENTER_BOTH,

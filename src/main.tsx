@@ -2,6 +2,7 @@ import { createRoot } from 'react-dom/client'
 import { useCooking } from './core/cooking'
 import { saveReviews } from './core/reviews'
 import { GameShell } from './ui/GameShell'
+import '@fontsource-variable/nunito'
 import './ui/game-shell.css'
 
 const root = document.getElementById('root')
