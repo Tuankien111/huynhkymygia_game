@@ -1,6 +1,7 @@
 import Phaser from 'phaser'
+import { useCooking } from '../core/cooking'
 import { drawBurnerGlow, drawSteamWisp } from './kitchenEffects'
-import { drawLantern, drawShop, SHOP_HEIGHT, SHOP_WIDTH } from './shopArt'
+import { drawBlanching, drawLantern, drawNoodles, drawPour, drawShop, SHOP_HEIGHT, SHOP_WIDTH } from './shopArt'
 
 export { SHOP_HEIGHT, SHOP_WIDTH } from './shopArt'
 
@@ -50,10 +51,36 @@ export class NoodleShop extends Phaser.Scene {
       }
     }
 
-    for (const { x, y, rise, scale } of STEAM_SOURCES) {
+    // Only repaint the changing food layer when the player advances a step.
+    const dish = this.textures.createCanvas('dish', SHOP_WIDTH, SHOP_HEIGHT)
+      ?? this.textures.get('dish') as Phaser.Textures.CanvasTexture
+    this.add.image(0, 0, 'dish').setOrigin(0)
+    const bowlSteam = this.add.container()
+    const paintDish = (state: ReturnType<typeof useCooking.getState>) => {
+      const ctx = dish.getContext()
+      ctx.clearRect(0, 0, SHOP_WIDTH, SHOP_HEIGHT)
+      const { step, added } = state
+      const empty = ['ready', 'boiling', 'overdone'].includes(step)
+      const dry = step === 'drained' || step === 'pouring'
+      drawNoodles(ctx, empty ? 'empty' : dry ? 'dry' : 'soup',
+        step === 'menu' ? ['egg', 'pork', 'greens'] : added)
+      if (step === 'boiling' || step === 'overdone') drawBlanching(ctx)
+      if (step === 'pouring') drawPour(ctx)
+      dish.refresh()
+      bowlSteam.setVisible(!empty && !dry)
+    }
+    paintDish(useCooking.getState())
+    const unsubscribe = useCooking.subscribe((state, prev) => {
+      if (state.step !== prev.step || state.added !== prev.added) paintDish(state)
+    })
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, unsubscribe)
+    this.events.once(Phaser.Scenes.Events.DESTROY, unsubscribe)
+
+    for (const [sourceIndex, { x, y, rise, scale }] of STEAM_SOURCES.entries()) {
       for (const [index, phase] of STEAM_PHASES.entries()) {
         const direction = index === 1 ? -1 : 1
         const wisp = this.add.image(x, y, 'steam-wisp').setOrigin(0.5, 0.95)
+        if (sourceIndex === 1) bowlSteam.add(wisp)
         wisp.setFlipX(direction < 0)
 
         const positionSteam = (progress: number) => {

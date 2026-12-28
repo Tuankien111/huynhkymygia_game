@@ -1,3 +1,5 @@
+import type { Topping } from '../core/cooking'
+
 export const SHOP_WIDTH = 480
 export const SHOP_HEIGHT = 720
 
@@ -389,7 +391,9 @@ function drawStockpot(ctx: CanvasRenderingContext2D) {
   }
 }
 
-function drawNoodles(ctx: CanvasRenderingContext2D) {
+export type BowlArt = 'empty' | 'dry' | 'soup'
+
+export function drawNoodles(ctx: CanvasRenderingContext2D, bowl: BowlArt, toppings: Topping[]) {
   oval(ctx, '#643b2f77', 292, 509, 77, 11)
   oval(ctx, '#784931', 292, 510, 31, 4)
   line(ctx, '#713d2c', 4, [[316, 474], [387, 419]])
@@ -409,10 +413,14 @@ function drawNoodles(ctx: CanvasRenderingContext2D) {
 
   oval(ctx, vertical(ctx, 440, 486, '#fff2c8', '#f8d099'), 292, 463, 68, 23)
   oval(ctx, '#4c766d', 292, 462, 64, 19)
-  oval(ctx, '#764637', 292, 462, 60, 17)
-  oval(ctx, vertical(ctx, 448, 480, '#aa5e39', '#df9a52'), 292, 464, 58, 16)
-  counterCurve(ctx, '#f7b96e', 1.2, [[244, 466], [251, 471], [265, 473], [273, 474]])
-  counterCurve(ctx, '#f7b96e', 1.2, [[318, 475], [330, 473], [338, 471], [343, 468]])
+  oval(ctx, vertical(ctx, 445, 479, '#977457', '#ffedbd'), 292, 462, 60, 17)
+  if (bowl === 'empty') return
+  if (bowl === 'soup') {
+    oval(ctx, '#764637', 292, 462, 60, 17)
+    oval(ctx, vertical(ctx, 448, 480, '#aa5e39', '#df9a52'), 292, 464, 58, 16)
+    counterCurve(ctx, '#f7b96e', 1.2, [[244, 466], [251, 471], [265, 473], [273, 474]])
+    counterCurve(ctx, '#f7b96e', 1.2, [[318, 475], [330, 473], [338, 471], [343, 468]])
+  }
 
   const strands: Point[][] = [
     [[253, 461], [262, 460], [258, 450], [277, 452], [293, 453], [290, 466], [315, 461]],
@@ -434,20 +442,66 @@ function drawNoodles(ctx: CanvasRenderingContext2D) {
     ctx.stroke()
   }
 
+  if (toppings.includes('pork')) {
+    for (const [x, y] of [[275, 451], [282, 456], [289, 461]]) {
+      ctx.save()
+      ctx.translate(x, y)
+      ctx.rotate(-0.27)
+      oval(ctx, '#913729', 0, 0, 16, 7)
+      oval(ctx, '#e38967', 0, -1, 14, 5)
+      counterCurve(ctx, '#ffd5a1', 1.8, [[-11, 0], [-5, 3], [5, -4], [10, -1]])
+      ctx.restore()
+    }
+  }
+  if (toppings.includes('greens')) {
+    for (const [x, y, tilt] of [[248, 453, -0.7], [257, 447, -0.15], [265, 453, 0.45]]) {
+      ctx.save()
+      ctx.translate(x, y)
+      ctx.rotate(tilt)
+      oval(ctx, '#30623b', 0, 0, 6, 10)
+      oval(ctx, '#85ad50', -1, 0, 4, 8)
+      line(ctx, '#deeb92', 2.5, [[0, 0], [1, 9], [3, 15]])
+      ctx.restore()
+    }
+  }
+  if (toppings.includes('egg')) {
+    ctx.save()
+    ctx.translate(317, 454)
+    ctx.rotate(-0.22)
+    oval(ctx, '#955732', 0, 2, 17, 10)
+    oval(ctx, '#fff0c8', 0, 0, 17, 10)
+    oval(ctx, '#ee962d', 2, 0, 8, 6.5)
+    oval(ctx, '#fbd384', 3, -1, 3, 2)
+    ctx.restore()
+  }
+  if (bowl !== 'soup') return
   for (const [x, y, dx, dy] of [[252, 459, 5, -2], [261, 464, 2, 3], [271, 451, 4, 1], [294, 471, 5, -1], [329, 467, 4, 2], [338, 462, 5, -2]]) {
     line(ctx, '#426b49', 3.2, [[x, y], [x + dx, y + dy]])
     line(ctx, '#91a862', 1.2, [[x, y - 0.7], [x + dx, y + dy - 0.7]])
   }
-  ctx.save()
-  ctx.translate(312, 455)
-  ctx.rotate(-0.22)
-  oval(ctx, '#955732', 0, 1, 13.5, 7.5)
-  oval(ctx, '#fff0c8', 0, 0, 13, 7)
-  oval(ctx, '#e8a24b', 2, 0, 6, 4.5)
-  oval(ctx, '#fbd384', 3, -1, 2.7, 2)
-  ctx.restore()
   oval(ctx, '#a54f38', 277, 471, 5, 2)
   oval(ctx, '#cf704c', 283, 470, 4, 2)
+}
+
+export function drawBlanching(ctx: CanvasRenderingContext2D) {
+  for (let i = 0; i < 5; i++) {
+    const y = 434 + i * 2.5
+    counterCurve(ctx, '#ffe290', 2, [[102, y], [120, y + 8], [139, y - 7], [149, y + 1]])
+  }
+  for (const [x, y, r] of [[99, 432, 3], [110, 425, 4], [145, 432, 2], [134, 421, 2]]) {
+    oval(ctx, '#fff4c9bf', x, y, r, r)
+  }
+}
+
+export function drawPour(ctx: CanvasRenderingContext2D) {
+  line(ctx, '#833b21', 9, [[297, 381], [294, 394], [294, 453]])
+  line(ctx, '#ffc265', 6, [[297, 381], [294, 394], [294, 453]])
+  line(ctx, '#ffedba', 2, [[293, 396], [293, 450]])
+  line(ctx, '#534032', 9, [[264, 377], [200, 320]])
+  line(ctx, '#d69b6c', 5, [[264, 373], [200, 318]])
+  oval(ctx, '#304945', 277, 380, 25, 13)
+  oval(ctx, '#ffdb97', 277, 376, 25, 8)
+  oval(ctx, '#dc8638', 277, 376, 21, 6)
 }
 
 function drawDetails(ctx: CanvasRenderingContext2D) {
@@ -499,7 +553,6 @@ export function drawShop(ctx: CanvasRenderingContext2D) {
   halo(ctx, 405, 257, 89, '#f29c4c43')
   drawCounter(ctx)
   drawStockpot(ctx)
-  drawNoodles(ctx)
   drawDetails(ctx)
 }
 
