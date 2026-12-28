@@ -170,6 +170,22 @@ function drawKitchen(ctx: CanvasRenderingContext2D) {
   }
 }
 
+function counterCurve(
+  ctx: CanvasRenderingContext2D,
+  color: string,
+  width: number,
+  points: [Point, Point, Point, Point],
+) {
+  const [start, first, second, end] = points
+  ctx.beginPath()
+  ctx.moveTo(...start)
+  ctx.bezierCurveTo(...first, ...second, ...end)
+  ctx.strokeStyle = color
+  ctx.lineWidth = width
+  ctx.lineCap = 'round'
+  ctx.stroke()
+}
+
 function drawCounter(ctx: CanvasRenderingContext2D) {
   box(ctx, '#2c3531', 49, 537, 382, 89)
   box(ctx, vertical(ctx, 551, 612, '#537a6c', '#294b47'), 56, 551, 368, 61)
@@ -183,37 +199,75 @@ function drawCounter(ctx: CanvasRenderingContext2D) {
   box(ctx, '#50423b', 36, 624, 408, 11)
   box(ctx, '#a27b5a', 36, 624, 408, 3)
 
-  polygon(ctx, vertical(ctx, 476, 532, '#e5a66c', '#b3714b'), [[67, 477], [413, 477], [441, 526], [39, 526]])
-  line(ctx, '#9a563a77', 2, [[61, 493], [419, 493]])
-  line(ctx, '#9a563a77', 2, [[51, 511], [429, 511]])
-  box(ctx, '#704133', 39, 526, 402, 23)
-  box(ctx, '#eca56b', 39, 526, 402, 5)
-  box(ctx, '#98573d', 44, 536, 392, 4)
-  for (const x of [56, 424]) oval(ctx, '#eeb184', x, 538, 3, 3)
+  polygon(ctx, vertical(ctx, 477, 526, '#edb17a', '#b87851'), [[67, 477], [413, 477], [441, 526], [39, 526]])
+  for (const [x, y] of [[58, 493], [49, 509]]) {
+    line(ctx, '#79433291', 1.5, [[x, y], [480 - x, y]])
+    line(ctx, '#ffd19786', 1, [[x, y + 2], [480 - x, y + 2]])
+  }
+  for (const [x, y, length] of [[82, 486, 109], [200, 484, 93], [306, 488, 95], [62, 503, 114], [195, 501, 103], [301, 504, 109], [57, 519, 147], [215, 518, 97], [328, 519, 96]]) {
+    counterCurve(ctx, '#84453170', 1.2, [[x, y], [x + length / 3, y + 4], [x + length / 2, y - 3], [x + length, y]])
+  }
+  counterCurve(ctx, '#f5bc827a', 1.3, [[64, 522], [114, 526], [135, 516], [189, 521]])
+  counterCurve(ctx, '#8c4a3599', 1.3, [[369, 517], [384, 512], [391, 520], [411, 517]])
+  oval(ctx, '#8c4a3599', 384, 516.5, 5, 1)
+
+  box(ctx, vertical(ctx, 526, 549, '#ab6849', '#62392e'), 39, 526, 402, 23)
+  box(ctx, '#f4b177', 39, 526, 402, 3)
+  counterCurve(ctx, '#d28b5a85', 1.5, [[49, 533], [129, 540], [195, 530], [272, 534]])
+  counterCurve(ctx, '#e5a46d72', 1.2, [[250, 539], [302, 538], [374, 533], [431, 537]])
+  line(ctx, '#593128', 2, [[43, 546], [437, 546]])
+  for (const x of [56, 424]) {
+    oval(ctx, '#633c2e', x, 539, 3.5, 3.5)
+    oval(ctx, '#eeb184', x - 0.5, 538, 2.2, 2.2)
+  }
 }
 
 function drawStockpot(ctx: CanvasRenderingContext2D) {
-  oval(ctx, '#7d493b88', 126, 503, 59, 10)
-  box(ctx, '#343b39', 83, 487, 86, 13)
-  line(ctx, '#d0804d', 2, [[94, 493], [158, 493]])
-  line(ctx, '#554438', 5, [[88, 445], [74, 440], [72, 453], [87, 461]])
-  line(ctx, '#554438', 5, [[163, 445], [178, 440], [180, 453], [164, 461]])
+  oval(ctx, '#63372c76', 126, 501, 62, 8)
+  polygon(ctx, '#2d3030', [[86, 483], [165, 483], [174, 495], [168, 501], [84, 501], [78, 495]])
+  line(ctx, '#957358', 1.5, [[83, 491], [91, 487], [161, 487], [169, 491]])
+  box(ctx, '#221f20', 96, 490, 60, 9)
+  for (const x of [90, 162]) line(ctx, '#776356', 2, [[x, 495], [x, 498]])
+
+  for (const side of [-1, 1]) {
+    const inner = 126 + side * 39
+    const outer = 126 + side * 54
+    const handle: Point[] = [[inner, 446], [outer - side * 2, 441], [outer, 451], [inner, 460]]
+    line(ctx, '#3e3330', 6, handle)
+    line(ctx, '#c99765', 1.5, [[inner, 445], [outer - side * 2, 440], [outer, 450]])
+  }
+
+  const enamel = ctx.createLinearGradient(81, 441, 168, 484)
+  enamel.addColorStop(0, '#38524d')
+  enamel.addColorStop(0.32, '#709084')
+  enamel.addColorStop(0.63, '#416460')
+  enamel.addColorStop(1, '#243e3e')
   ctx.beginPath()
-  ctx.moveTo(82, 441)
-  ctx.bezierCurveTo(84, 479, 82, 488, 125, 489)
-  ctx.bezierCurveTo(168, 488, 168, 480, 170, 441)
-  ctx.fillStyle = vertical(ctx, 437, 487, '#a49579', '#5c5550')
+  ctx.moveTo(81, 441)
+  ctx.bezierCurveTo(83, 481, 86, 488, 126, 489)
+  ctx.bezierCurveTo(166, 488, 169, 481, 171, 441)
+  ctx.fillStyle = enamel
   ctx.fill()
-  oval(ctx, '#e6b789', 126, 441, 45, 15)
-  oval(ctx, '#583d31', 126, 440, 41, 11)
-  oval(ctx, '#b77745', 126, 442, 34, 7)
-  line(ctx, '#ebbd85', 1.5, [[101, 443], [110, 440], [121, 440]])
-  line(ctx, '#d5aa7c', 2, [[88, 453], [91, 471], [97, 478]])
-  line(ctx, '#443d37', 2, [[97, 481], [112, 485], [141, 485], [155, 481]])
+  counterCurve(ctx, '#c9be8e9c', 2.5, [[91, 454], [91, 465], [96, 474], [103, 477]])
+  counterCurve(ctx, '#c4b99273', 1.3, [[98, 458], [98, 465], [102, 469], [104, 471]])
+  counterCurve(ctx, '#283f3d', 2.5, [[93, 479], [108, 490], [146, 490], [160, 479]])
+  counterCurve(ctx, '#aab59899', 1.3, [[111, 483], [124, 486], [141, 485], [150, 482]])
+
+  oval(ctx, '#283d3a', 126, 442, 46, 16)
+  oval(ctx, vertical(ctx, 425, 455, '#ffdfa4', '#a88766'), 126, 440, 45, 15)
+  oval(ctx, '#553b2d', 126, 439, 41, 11)
+  oval(ctx, vertical(ctx, 432, 451, '#9e5838', '#dfa15a'), 126, 441, 38, 9)
+  counterCurve(ctx, '#f5c27aa8', 1.6, [[96, 441], [106, 447], [126, 436], [145, 442]])
+  counterCurve(ctx, '#ffe3aa', 1.5, [[91, 437], [96, 431], [111, 429], [120, 429]])
+  counterCurve(ctx, '#f9d5a0', 1.5, [[121, 454], [138, 455], [157, 452], [165, 447]])
+  for (const [x, y, radius] of [[103, 441, 1.2], [116, 445, 1.7], [149, 440, 1.3], [157, 443, 1]]) {
+    oval(ctx, '#f9ce8a', x, y, radius, radius * 0.65)
+  }
 }
 
 function drawNoodles(ctx: CanvasRenderingContext2D) {
-  oval(ctx, '#77443189', 292, 510, 80, 12)
+  oval(ctx, '#643b2f77', 292, 509, 77, 11)
+  oval(ctx, '#784931', 292, 510, 31, 4)
   line(ctx, '#713d2c', 4, [[316, 474], [387, 419]])
   line(ctx, '#d69b6c', 1, [[320, 471], [387, 418]])
   line(ctx, '#8e4f34', 4, [[323, 479], [396, 433]])
@@ -223,45 +277,75 @@ function drawNoodles(ctx: CanvasRenderingContext2D) {
   ctx.moveTo(225, 462)
   ctx.bezierCurveTo(231, 492, 255, 510, 292, 510)
   ctx.bezierCurveTo(330, 510, 351, 492, 359, 462)
-  ctx.fillStyle = vertical(ctx, 465, 510, '#f6d6a2', '#af8b67')
+  ctx.fillStyle = vertical(ctx, 465, 510, '#ffe2b0', '#ae8e6d')
   ctx.fill()
-  ctx.beginPath()
-  ctx.moveTo(233, 478)
-  ctx.bezierCurveTo(261, 494, 326, 494, 351, 478)
-  ctx.lineWidth = 3
-  ctx.strokeStyle = '#53786f'
-  ctx.stroke()
-  oval(ctx, '#fcdfac', 292, 463, 68, 23)
-  oval(ctx, '#577b72', 292, 463, 63, 19)
-  oval(ctx, '#ce864a', 292, 464, 59, 16)
+  counterCurve(ctx, '#37665f', 3, [[232, 478], [259, 496], [327, 496], [352, 478]])
+  counterCurve(ctx, '#659083', 1.4, [[244, 490], [270, 503], [315, 503], [340, 490]])
+  counterCurve(ctx, '#ffedc38f', 2, [[239, 480], [248, 493], [265, 499], [277, 500]])
 
-  for (let i = 0; i < 5; i++) {
-    const y = 457 + i * 4
+  oval(ctx, vertical(ctx, 440, 486, '#fff2c8', '#f8d099'), 292, 463, 68, 23)
+  oval(ctx, '#4c766d', 292, 462, 64, 19)
+  oval(ctx, '#764637', 292, 462, 60, 17)
+  oval(ctx, vertical(ctx, 448, 480, '#aa5e39', '#df9a52'), 292, 464, 58, 16)
+  counterCurve(ctx, '#f7b96e', 1.2, [[244, 466], [251, 471], [265, 473], [273, 474]])
+  counterCurve(ctx, '#f7b96e', 1.2, [[318, 475], [330, 473], [338, 471], [343, 468]])
+
+  const strands: Point[][] = [
+    [[253, 461], [262, 460], [258, 450], [277, 452], [293, 453], [290, 466], [315, 461]],
+    [[255, 466], [271, 467], [259, 454], [278, 456], [294, 457], [293, 473], [319, 465]],
+    [[268, 472], [284, 471], [268, 461], [282, 461], [294, 463], [292, 476], [322, 469]],
+    [[280, 473], [291, 469], [279, 466], [288, 464], [301, 460], [307, 472], [332, 464]],
+    [[285, 453], [299, 447], [301, 459], [312, 458], [320, 456], [321, 453], [330, 457]],
+  ]
+  for (const [index, [start, c1, c2, middle, c3, c4, end]] of strands.entries()) {
     ctx.beginPath()
-    ctx.moveTo(258 - i * 2, y)
-    ctx.bezierCurveTo(276, y - 12, 284, y + 10, 303, y + 1)
-    ctx.bezierCurveTo(317, y - 5, 324, y - 5, 332 - i, y - 2)
-    ctx.lineWidth = 2.5
-    ctx.strokeStyle = i % 2 ? '#f6c77d' : '#ffe0a3'
+    ctx.moveTo(...start)
+    ctx.bezierCurveTo(...c1, ...c2, ...middle)
+    ctx.bezierCurveTo(...c3, ...c4, ...end)
+    ctx.lineWidth = 4.5
+    ctx.strokeStyle = '#925633'
+    ctx.stroke()
+    ctx.lineWidth = 2.8
+    ctx.strokeStyle = index % 2 ? '#f7c577' : '#ffe2a5'
     ctx.stroke()
   }
-  for (const [x, y] of [[257, 459], [264, 466], [275, 457], [299, 470], [330, 466], [338, 463]]) {
-    line(ctx, '#446d4c', 3, [[x - 2, y + 2], [x + 3, y - 1]])
+
+  for (const [x, y, dx, dy] of [[252, 459, 5, -2], [261, 464, 2, 3], [271, 451, 4, 1], [294, 471, 5, -1], [329, 467, 4, 2], [338, 462, 5, -2]]) {
+    line(ctx, '#426b49', 3.2, [[x, y], [x + dx, y + dy]])
+    line(ctx, '#91a862', 1.2, [[x, y - 0.7], [x + dx, y + dy - 0.7]])
   }
-  oval(ctx, '#fbe3bb', 308, 455, 13, 7)
-  oval(ctx, '#e9a14e', 310, 455, 6, 4)
-  oval(ctx, '#f7ca74', 312, 454, 2, 2)
-  oval(ctx, '#a54f38', 279, 471, 5, 2)
-  oval(ctx, '#b65a43', 285, 470, 4, 2)
+  ctx.save()
+  ctx.translate(312, 455)
+  ctx.rotate(-0.22)
+  oval(ctx, '#955732', 0, 1, 13.5, 7.5)
+  oval(ctx, '#fff0c8', 0, 0, 13, 7)
+  oval(ctx, '#e8a24b', 2, 0, 6, 4.5)
+  oval(ctx, '#fbd384', 3, -1, 2.7, 2)
+  ctx.restore()
+  oval(ctx, '#a54f38', 277, 471, 5, 2)
+  oval(ctx, '#cf704c', 283, 470, 4, 2)
 }
 
 function drawDetails(ctx: CanvasRenderingContext2D) {
-  // An enamel condiment cup and the street-side plant frame the counter.
-  oval(ctx, '#633f34', 389, 507, 16, 4)
-  polygon(ctx, '#547569', [[374, 485], [401, 485], [397, 506], [379, 506]])
-  oval(ctx, '#e4ba85', 387, 485, 14, 4)
-  oval(ctx, '#7c482e', 387, 485, 11, 2.5)
+  // A saucer of fresh herbs and chiles sits between the burner and bowl.
+  oval(ctx, '#65392f80', 198, 505, 24, 6)
+  oval(ctx, '#47675a', 198, 501, 23, 9)
+  oval(ctx, '#e4bd88', 198, 499, 23, 8)
+  oval(ctx, '#a68357', 198, 499, 19, 5.5)
+  polygon(ctx, '#405d3f', [[182, 499], [183, 494], [190, 493], [188, 488], [195, 490], [199, 495], [199, 501], [191, 504]])
+  polygon(ctx, '#719256', [[185, 495], [192, 491], [198, 495], [194, 499], [187, 500]])
+  line(ctx, '#b3b472', 1, [[187, 498], [193, 496], [196, 494]])
+  counterCurve(ctx, '#993f34', 4, [[200, 501], [205, 497], [209, 505], [215, 500]])
+  counterCurve(ctx, '#d27450', 2.5, [[201, 498], [206, 492], [210, 500], [215, 495]])
+  line(ctx, '#506744', 1.5, [[201, 498], [199, 496]])
+
+  oval(ctx, '#633f348a', 389, 507, 16, 4)
+  polygon(ctx, vertical(ctx, 485, 506, '#779084', '#3b5e55'), [[374, 485], [401, 485], [397, 505], [391, 507], [380, 505]])
+  oval(ctx, '#edc58c', 387, 485, 14, 4)
+  oval(ctx, '#654532', 387, 485, 11, 2.5)
   line(ctx, '#6e422d', 3, [[387, 486], [394, 470]])
+  line(ctx, '#cd9b6b', 1, [[388, 482], [393, 471]])
+  counterCurve(ctx, '#b6bc92', 1.3, [[377, 491], [383, 493], [393, 493], [398, 491]])
 
   oval(ctx, '#222f30', 51, 653, 33, 7)
   polygon(ctx, '#a8654b', [[30, 621], [68, 621], [62, 650], [36, 650]])
