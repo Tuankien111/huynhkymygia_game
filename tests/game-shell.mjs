@@ -111,7 +111,8 @@ async function checkDay(browser, url) {
   }
   try {
     await page.clock.install()
-    await page.goto(url)
+    // WebKit reports a page error if the reload below cancels the stall picture.
+    await page.goto(url, { waitUntil: 'networkidle' })
     await page.evaluate(() => localStorage.setItem('huynh-ky-my-gia:reviews:v1', JSON.stringify([
       { id: 1, day: 1, guestId: 'mai', stars: 4, comment: 'Đánh giá từ bản trước.', reply: '' },
     ])))
