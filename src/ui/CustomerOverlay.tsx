@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { recipes, useCooking } from '../core/cooking'
 import { guests, type Guest, type GuestMood, type Outcome } from '../core/customers'
-import { isDelivery, reviewFor } from '../core/reviews'
+import { isDelivery, type Review } from '../core/reviews'
+import { ReviewButton } from './ReviewBook'
 import { CustomerPortrait } from './CustomerPortrait'
 
 const reactions: Record<Outcome, string> = {
@@ -16,7 +17,7 @@ type CustomerCardProps = {
   mood: GuestMood
   message: string
   remaining?: number
-  review?: ReturnType<typeof reviewFor>
+  review?: Review
 }
 
 function CustomerCard({ guest, guestIndex, mood, message, remaining, review }: CustomerCardProps) {
@@ -37,6 +38,7 @@ function CustomerCard({ guest, guestIndex, mood, message, remaining, review }: C
             <span className="customer-review__empty" aria-hidden="true">{'☆'.repeat(5 - review.stars)}</span>
           </span>
           <p className="customer-review__comment">{review.comment}</p>
+          <ReviewButton review={review} />
         </div>}
       </div>
       {remaining !== undefined && <div className="customer-patience">
@@ -67,6 +69,7 @@ export function CustomerOverlay() {
   const phase = useCooking(s => s.phase)
   const guestIndex = useCooking(s => s.guestIndex)
   const deadline = useCooking(s => s.deadline)
+  const latest = useCooking(s => s.reviews[0])
   const outcome = useCooking(s => s.results[s.results.length - 1])
 
   if (mode === 'practice' || phase === 'summary') return null
@@ -79,7 +82,7 @@ export function CustomerOverlay() {
   if (phase === 'reaction') {
     const deliveryMessage = outcome === 'missed' ? 'Đơn đã hủy.' : 'Chú nhận được mì rồi!'
     return <CustomerCard guest={guest} guestIndex={guestIndex} mood={outcome === 'missed' ? 'sad' : 'happy'}
-      message={isDelivery(guest) ? deliveryMessage : reactions[outcome]} review={reviewFor(guest, outcome)} />
+      message={isDelivery(guest) ? deliveryMessage : reactions[outcome]} review={latest} />
   }
 
   return <CustomerCard guest={guest} guestIndex={guestIndex} mood="waiting"

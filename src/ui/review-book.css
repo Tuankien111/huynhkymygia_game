@@ -1,0 +1,100 @@
+.review-book {
+  width: min(94vw, 28rem);
+  max-width: none;
+  max-height: 92dvh;
+  padding: 0;
+  margin: auto;
+  border: 2px solid #cb914e;
+  border-radius: 1rem;
+  color: #502b1b;
+  background: #f9e6bd;
+  box-shadow: 0 1rem 4rem #08151180;
+  font-size: 1rem;
+  line-height: 1.35;
+}
+.review-book[open] { display: flex; flex-direction: column }
+.review-book::backdrop { background: #071e1cd4 }
+.review-book > header, .review-thread header, .reply-actions {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+}
+.review-book > header {
+  flex: none;
+  justify-content: space-between;
+  padding: .7rem 1rem;
+  background: #164a41;
+  color: #fff2cb;
+}
+.review-book h2 { font-size: 1.55rem; color: inherit }
+.review-book > header button { font-size: 1.7rem; width: 44px; height: 44px }
+.review-scroll { overflow-y: auto; overscroll-behavior: contain; padding: .65rem }
+.review-thread {
+  padding: .9rem;
+  background: #fffaea;
+  border-radius: .65rem;
+  border: 1px solid #c39a65;
+}
+.review-thread + .review-thread { margin-top: .65rem }
+.review-thread h3 { margin: 0; font: bold 1.25rem var(--serif) }
+.review-face { flex: 0 0 44px; height: 44px; overflow: hidden; border-radius: 50%; background: #f4d8a4 }
+.review-face > * { width: 100%; height: 100% }
+.review-stars { color: #a6500d; margin: .4rem 0 .2rem; letter-spacing: .1em }
+.owner-reply {
+  margin-top: .75rem;
+  padding: .6rem;
+  background: #e9efda;
+  border-inline-start: 3px solid #417661;
+  color: #184e41;
+  border-radius: 0 .4rem .4rem 0;
+}
+.owner-reply label, .owner-reply strong { display: block; font: 700 .84rem/1.4 system-ui, sans-serif }
+.owner-reply p { margin-top: .4rem; white-space: pre-wrap; overflow-wrap: anywhere }
+.owner-reply textarea {
+  display: block;
+  margin: .4rem 0;
+  width: 100%;
+  resize: vertical;
+  font: 400 1rem/1.4 system-ui, sans-serif;
+  border-radius: .4rem;
+  border: 1px solid #739686;
+  padding: .45rem;
+  background: #fffefa;
+  color: #382216;
+}
+.reply-actions { justify-content: flex-end; gap: .25rem; flex-wrap: wrap }
+.reply-actions small { margin-right: auto }
+.reply-actions button, .reply-link {
+  min-height: 36px;
+  padding: .3rem .55rem;
+  font-size: .85rem;
+  font-weight: bold;
+  border-radius: .4rem;
+  color: #1b5746;
+}
+.reply-actions .reply-submit { background: #1b5746; color: white }
+.reply-submit:disabled { opacity: .55 }
+.reply-link { background: #e1ebca; white-space: nowrap }
+.review-thread > .reply-link { margin-top: .5rem }
+.customer-review .reply-link {
+  pointer-events: auto;
+  margin-top: .28rem;
+  padding: .1rem .55rem;
+  font-size: clamp(.72rem, 4cqw, .86rem);
+  min-height: 28px;
+  background: #205849;
+  color: #fff6db;
+}
+.book-link { margin-inline-start: .5rem }
+@media (max-height: 25rem) {
+  .review-book { max-height: 97dvh }
+  .review-book > header { padding-block: .1rem }
+  .review-book h2 { display: inline; margin-right: .6rem; font-size: 1.2rem }
+  .review-scroll { padding: .3rem }
+  .review-thread { padding: .4rem; font-size: .9rem }
+  .review-face { flex-basis: 34px; height: 34px }
+  .review-thread h3 { display: inline; font-size: 1rem; margin-right: .4rem }
+  .review-stars { margin: .1rem 0 }
+  .owner-reply { margin-top: .3rem; padding: .25rem .45rem }
+  .owner-reply textarea { min-height: 3.65rem; height: 3.65rem }
+}

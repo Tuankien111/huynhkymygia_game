@@ -4,7 +4,8 @@ import { statement } from '../core/accounts'
 import { recipes, useCooking } from '../core/cooking'
 import { guests, type Outcome } from '../core/customers'
 import { money, type OrderLine } from '../core/pricing'
-import { averageStars, isDelivery, reviewFor } from '../core/reviews'
+import { averageStars, isDelivery } from '../core/reviews'
+import { ReviewButton } from './ReviewBook'
 import './daily-report.css'
 
 const outcomeLabels: Record<Outcome, string> = {
@@ -60,6 +61,7 @@ function GuestOrders({ lines }: { lines: readonly OrderLine[] }) {
 }
 
 function GuestReviews({ results }: { results: readonly Outcome[] }) {
+  const reviews = useCooking(s => s.reviews).slice(0, results.length).reverse()
   return <div className="daily-report__reviews">
     <p className="daily-report__rating">
       <span>Điểm trung bình</span>
@@ -69,9 +71,9 @@ function GuestReviews({ results }: { results: readonly Outcome[] }) {
       </span>
     </p>
     <ul className="daily-report__review-list" role="list">
-      {results.map((outcome, index) => {
+      {reviews.map((review, index) => {
         const guest = guests[index]
-        const { stars, comment } = reviewFor(guest, outcome)
+        const { stars, comment } = review
 
         return <li className="daily-report__review" key={guest.id}>
           <div className="daily-report__review-guest">
@@ -82,6 +84,7 @@ function GuestReviews({ results }: { results: readonly Outcome[] }) {
             {'★'.repeat(stars)}{'☆'.repeat(5 - stars)}
           </span>
           <p>{comment}</p>
+          <ReviewButton review={review} />
         </li>
       })}
     </ul>
