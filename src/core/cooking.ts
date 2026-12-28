@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { loadOpening, saveOpening, statement } from './accounts'
 import { guests, type Outcome, type Service } from './customers'
+import { isDelivery } from './reviews'
 
 export const toppings = {
   egg: 'Trứng',
@@ -19,18 +20,20 @@ export type Recipe = keyof typeof recipes
 export const blanch = { ready: 3000, perfectFrom: 3600, perfectUntil: 4800, limit: 5500 }
 export const pourDuration = 900
 
-type Step = 'menu' | 'ready' | 'boiling' | 'overdone' | 'drained' | 'pouring' | 'garnish' | 'served'
+type Step = 'menu' | 'ready' | 'boiling' | 'overdone' | 'drained' | 'pouring' | 'garnish' | 'packing' | 'served'
+type PackingItem = 'noodles' | 'broth'
 type Bowl = {
   recipe: Recipe
   step: Step
   startedAt: number
   perfect: boolean
   added: Topping[]
+  packed: PackingItem[]
   hint: string
 }
 
 const fresh: Bowl = {
-  recipe: 'egg', step: 'menu', startedAt: 0, perfect: false, added: [], hint: '',
+  recipe: 'egg', step: 'menu', startedAt: 0, perfect: false, added: [], packed: [], hint: '',
 }
 
 type Cooking = Bowl & Service & {
@@ -42,6 +45,7 @@ type Cooking = Bowl & Service & {
   act: (now: number) => void
   tick: (now: number) => void
   add: (item: Topping) => void
+  pack: (item: PackingItem, now: number) => void
   menu: () => void
 }
 
@@ -132,8 +136,12 @@ export const useCooking = create<Cooking>()((set, get) => ({
         return { step: 'pouring', startedAt: now }
       case 'garnish':
         if (!allAdded(s)) return s
-        if (s.mode === 'shift') return finishOrder(s, s.perfect ? 'perfect' : 'served')
-        return { step: 'served', served: s.served + 1, hint: '' }
+        if (s.mode === 'practice') return { step: 'served', served: s.served + 1, hint: '' }
+        if (isDelivery(guests[s.guestIndex])) return { step: 'packing', hint: '' }
+        return finishOrder(s, s.perfect ? 'perfect' : 'served')
+      case 'packing':
+        if (s.packed.length !== 2) return s
+        return finishOrder(s, s.perfect ? 'perfect' : 'served')
       case 'served':
         return s.mode === 'practice' ? fresh : s
       default:
@@ -154,5 +162,11 @@ export const useCooking = create<Cooking>()((set, get) => ({
       return { hint: 'Món này không cần ' + toppings[item].toLowerCase() + '.' }
     }
     return { added: [...s.added, item], hint: '' }
+  }),
+  pack: (item, now) => set(s => {
+    if (s.step !== 'packing') return s
+    if (s.deadline !== null && now >= s.deadline) return finishOrder(s, 'missed')
+    if (s.packed.includes(item)) return s
+    return { packed: [...s.packed, item] }
   }),
 }))
