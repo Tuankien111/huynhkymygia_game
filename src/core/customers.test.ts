@@ -17,6 +17,15 @@ function finishGarnish(start: number, blanchTime = blanch.perfectFrom) {
   return readyAt
 }
 
+function startDelivery() {
+  get().choose('egg', 0)
+  get().act(finishGarnish(0))
+  get().nextGuest()
+  const start = 10_000
+  get().choose('pork', start)
+  return start
+}
+
 describe('customer shift', () => {
   it('waits for the ordered dish before starting patience', () => {
     expect(get()).toMatchObject({ mode: 'shift', phase: 'ordering', step: 'menu', guestIndex: 0 })
@@ -97,7 +106,11 @@ describe('customer shift', () => {
     expect(get()).toMatchObject({ mode: 'shift', phase: 'ordering', guestIndex: 1, results: ['perfect'], served: 1 })
 
     get().choose('pork', 10_000)
-    get().act(finishGarnish(10_000, blanch.ready))
+    const deliveryReadyAt = finishGarnish(10_000, blanch.ready)
+    get().act(deliveryReadyAt)
+    get().pack('noodles', deliveryReadyAt)
+    get().pack('broth', deliveryReadyAt)
+    get().act(deliveryReadyAt)
     get().nextGuest()
     expect(get()).toMatchObject({ phase: 'ordering', step: 'menu', guestIndex: 2, served: 2 })
 
@@ -111,6 +124,90 @@ describe('customer shift', () => {
     get().practice()
     expect(get()).toMatchObject({
       mode: 'shift', phase: 'summary', results: ['perfect', 'served', 'missed'], served: 2,
+    })
+  })
+
+  it.each(['noodles', 'broth'] as const)('settles delivery once after packing %s first', first => {
+    const start = startDelivery()
+    const deadline = start + guests[1].patienceMs
+    const second = first === 'noodles' ? 'broth' : 'noodles'
+    get().pack(first, start)
+    expect(get()).toMatchObject({ step: 'ready', packed: [] })
+
+    const readyAt = finishGarnish(start)
+    get().pack(first, readyAt)
+    expect(get()).toMatchObject({ step: 'garnish', packed: [] })
+    get().act(readyAt)
+    get().act(readyAt)
+    expect(get()).toMatchObject({
+      phase: 'cooking', step: 'packing', deadline, packed: [], results: ['perfect'], served: 1,
+    })
+
+    get().pack(first, readyAt)
+    get().pack(first, readyAt)
+    get().act(readyAt)
+    get().nextGuest()
+    get().choose('special', readyAt)
+    expect(get()).toMatchObject({
+      phase: 'cooking', step: 'packing', guestIndex: 1, recipe: 'pork',
+      deadline, packed: [first], results: ['perfect'], served: 1,
+    })
+
+    get().pack(second, deadline - 1)
+    expect(get()).toMatchObject({
+      phase: 'cooking', step: 'packing', deadline, packed: [first, second], results: ['perfect'], served: 1,
+    })
+    get().act(deadline - 1)
+    get().act(deadline)
+    get().pack(second, deadline)
+    get().tick(deadline)
+    expect(get()).toMatchObject({
+      phase: 'reaction', step: 'served', deadline: null, results: ['perfect', 'perfect'], served: 2,
+    })
+
+    get().nextGuest()
+    get().pack(second, deadline + 1)
+    expect(get()).toMatchObject({
+      phase: 'ordering', step: 'menu', guestIndex: 2, packed: [], results: ['perfect', 'perfect'], served: 2,
+    })
+  })
+
+  it.each(['tick', 'pack', 'act'] as const)('misses delivery once when %s reaches the deadline', action => {
+    const start = startDelivery()
+    const deadline = start + guests[1].patienceMs
+    const readyAt = finishGarnish(start)
+    get().act(readyAt)
+    get().pack('noodles', readyAt)
+    if (action === 'act') get().pack('broth', deadline - 1)
+
+    if (action === 'pack') get().pack('broth', deadline)
+    else get()[action](deadline)
+
+    get().act(deadline + 1)
+    get().pack('broth', deadline + 1)
+    get().tick(deadline + 1)
+    expect(get()).toMatchObject({
+      phase: 'reaction', step: 'menu', deadline: null, packed: [], results: ['perfect', 'missed'], served: 1,
+    })
+  })
+
+  it('clears packing progress on retry and keeps the same deadline', () => {
+    const start = startDelivery()
+    const deadline = start + guests[1].patienceMs
+    const readyAt = finishGarnish(start)
+    get().act(readyAt)
+    get().pack('broth', readyAt)
+    get().menu()
+    expect(get()).toMatchObject({
+      phase: 'cooking', step: 'ready', guestIndex: 1, recipe: 'pork', deadline, packed: [], added: [],
+    })
+
+    const retryReadyAt = finishGarnish(readyAt + 1)
+    get().act(retryReadyAt)
+    get().pack('noodles', retryReadyAt)
+    get().act(retryReadyAt)
+    expect(get()).toMatchObject({
+      phase: 'cooking', step: 'packing', deadline, packed: ['noodles'], results: ['perfect'], served: 1,
     })
   })
 })

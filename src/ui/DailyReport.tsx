@@ -4,6 +4,7 @@ import { statement } from '../core/accounts'
 import { recipes, useCooking } from '../core/cooking'
 import { guests, type Outcome } from '../core/customers'
 import { money, type OrderLine } from '../core/pricing'
+import { averageStars, isDelivery, reviewFor } from '../core/reviews'
 import './daily-report.css'
 
 const outcomeLabels: Record<Outcome, string> = {
@@ -13,6 +14,17 @@ const outcomeLabels: Record<Outcome, string> = {
 }
 
 const signedMoney = (amount: number) => (amount > 0 ? '+' : '') + money(amount)
+
+const ratingFormat = new Intl.NumberFormat('vi-VN', {
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1,
+})
+
+const reportViews = [
+  { id: 'summary', label: 'Tổng kết' },
+  { id: 'guests', label: 'Theo khách' },
+  { id: 'reviews', label: 'Đánh giá' },
+] as const
 
 function GuestOrders({ lines }: { lines: readonly OrderLine[] }) {
   const [selected, setSelected] = useState(0)
@@ -47,8 +59,37 @@ function GuestOrders({ lines }: { lines: readonly OrderLine[] }) {
   </div>
 }
 
+function GuestReviews({ results }: { results: readonly Outcome[] }) {
+  return <div className="daily-report__reviews">
+    <p className="daily-report__rating">
+      <span>Điểm trung bình</span>
+      <span className="daily-report__average">
+        <span aria-hidden="true">★</span>
+        {' '}<b data-testid="average-stars">{ratingFormat.format(averageStars(results))}</b> / 5
+      </span>
+    </p>
+    <ul className="daily-report__review-list" role="list">
+      {results.map((outcome, index) => {
+        const guest = guests[index]
+        const { stars, comment } = reviewFor(guest, outcome)
+
+        return <li className="daily-report__review" key={guest.id}>
+          <div className="daily-report__review-guest">
+            <h3>{guest.name}</h3>
+            {isDelivery(guest) && <span className="daily-report__delivery">Giao hàng</span>}
+          </div>
+          <span className="daily-report__stars" role="img" aria-label={`${stars} trên 5 sao`}>
+            {'★'.repeat(stars)}{'☆'.repeat(5 - stars)}
+          </span>
+          <p>{comment}</p>
+        </li>
+      })}
+    </ul>
+  </div>
+}
+
 export function DailyReport() {
-  const [showGuests, setShowGuests] = useState(false)
+  const [view, setView] = useState<(typeof reportViews)[number]['id']>('summary')
   const day = useGameStore(s => s.day)
   const cash = useGameStore(s => s.cash)
   const closeDay = useGameStore(s => s.closeDay)
@@ -69,12 +110,20 @@ export function DailyReport() {
         <span className="daily-report__loss">Lỡ <b>{missed}</b></span>
       </p>
       <div className="daily-report__view-picker" role="group" aria-label="Nội dung chốt sổ">
-        <button type="button" aria-pressed={!showGuests} onClick={() => setShowGuests(false)}>Tổng kết</button>
-        <button type="button" aria-pressed={showGuests} onClick={() => setShowGuests(true)}>Theo khách</button>
+        {reportViews.map(({ id, label }) => <button
+          type="button"
+          key={id}
+          aria-pressed={view === id}
+          onClick={() => setView(id)}
+        >
+          {label}
+        </button>)}
       </div>
     </header>
 
-    {showGuests ? <GuestOrders lines={report.lines} /> : <dl className="daily-report__ledger">
+    {view === 'guests' && <GuestOrders lines={report.lines} />}
+    {view === 'reviews' && <GuestReviews results={results} />}
+    {view === 'summary' && <dl className="daily-report__ledger">
       <div className="daily-report__opening"><dt>Tiền đầu ngày</dt><dd>{money(report.opening)}</dd></div>
       <div><dt>Tiền bán mì</dt><dd className="daily-report__gain">{signedMoney(report.sales)}</dd></div>
       <div><dt>Tiền boa</dt><dd className="daily-report__gain">{signedMoney(report.tips)}</dd></div>

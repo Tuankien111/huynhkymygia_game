@@ -55,6 +55,58 @@ async function serveFirstGuest(page) {
   assert.match(await page.locator('.day-hud').textContent(), /1 tô/)
 }
 
+async function checkDelivery(browser, url, late) {
+  const page = await browser.newPage({ viewport: { width: 320, height: 568 }, hasTouch: true })
+  const button = name => page.getByRole('button', { name, exact: true })
+  const select = dish => page.locator('.recipe').filter({ hasText: dish }).tap()
+  const errors = []
+  page.on('pageerror', error => errors.push(error.message))
+  try {
+    await page.clock.install()
+    await page.goto(url)
+    await select('Mì trứng')
+    await page.clock.fastForward(61000)
+    await button('Khách tiếp theo').tap()
+    await select('Mì xá xíu')
+    await button('Trụng mì').tap()
+    await page.clock.fastForward(3650)
+    await button('Vớt mì').tap()
+    await button('Chan nước vào tô').tap()
+    await page.clock.fastForward(1000)
+    await button('Xá xíu').tap()
+    await button('Cải thìa').tap()
+    await button('Đóng gói').tap()
+    const handoff = button('Giao cho tài xế')
+    assert(await handoff.isDisabled())
+    await button('Gói nước dùng').tap()
+    assert(await handoff.isDisabled())
+    await checkLayout(page, 568, 320)
+    await button('Gói mì').tap()
+    assert(await handoff.isEnabled())
+    assert.equal(await page.getByTestId('cash').textContent(), '88.000₫')
+    if (late) await page.clock.fastForward(51000)
+    else await handoff.tap()
+    await button('Khách tiếp theo').waitFor()
+    assert.equal(await page.getByTestId('cash').textContent(), late ? '70.000₫' : '115.000₫')
+    await button('Khách tiếp theo').tap()
+    await select('Mì đặc biệt')
+    await page.clock.fastForward(46000)
+    await button('Xem kết quả').tap()
+    await button('Đánh giá').tap()
+    assert.match(await page.getByTestId('average-stars').textContent(), late ? /1,0/ : /2,3/)
+    for (const name of ['Cô Mai', 'Chú Tư', 'Anh Minh']) {
+      await page.locator('.daily-report').getByText(name, { exact: true }).waitFor()
+    }
+    assert.equal(await page.getByTestId('closing').textContent(), late ? '27.000₫' : '72.000₫')
+    await checkLayout(page, 320, 568)
+    await button('Sang ngày mới').tap()
+    assert.equal(await page.locator('.day-hud__value').textContent(), '2')
+    assert.deepEqual(errors, [])
+  } finally {
+    await page.close()
+  }
+}
+
 async function checkDayClose(browser, url) {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } })
   try {
@@ -118,15 +170,18 @@ async function checkGame(engine, url) {
       await page.close()
     }
     await checkDayClose(browser, url)
+    await checkDelivery(browser, url, false)
+    await checkDelivery(browser, url, true)
     assert.deepEqual(errors, [])
   } finally {
     await browser.close()
   }
 }
 
-const server = await preview({ preview: { host: '127.0.0.1' } })
+const target = process.env.GAME_TEST_URL
+const server = target ? null : await preview({ preview: { host: '127.0.0.1' } })
 try {
-  for (const engine of [chromium, webkit]) await checkGame(engine, server.resolvedUrls.local[0])
+  for (const engine of [chromium, webkit]) await checkGame(engine, target || server.resolvedUrls.local[0])
 } finally {
-  await server.close()
+  await server?.close()
 }

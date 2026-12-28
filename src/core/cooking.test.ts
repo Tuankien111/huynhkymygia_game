@@ -26,7 +26,7 @@ describe('cooking', () => {
 
   for (const id of Object.keys(recipes) as Recipe[]) {
     it('serves ' + id + ' once with only the required toppings', () => {
-      const { choose, act, tick, add } = get()
+      const { choose, act, tick, add, pack } = get()
       choose(id)
       act(0)
       act(4000)
@@ -39,6 +39,9 @@ describe('cooking', () => {
       expect(get().step).toBe('garnish')
       for (const item of ['pork', 'egg', 'greens', 'greens'] as const) add(item)
       expect(get().added).toEqual(recipes[id].needs)
+      pack('noodles', 5200)
+      pack('broth', 5200)
+      expect(get()).toMatchObject({ step: 'garnish', packed: [] })
       act(5300)
       expect(get().step).toBe('served')
       act(5400)
