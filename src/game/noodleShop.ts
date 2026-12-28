@@ -1,8 +1,8 @@
 import Phaser from 'phaser'
-import { recipes, useCooking } from '../core/cooking'
+import { useCooking } from '../core/cooking'
+import { noodles, shelves, type Noodle } from '../core/menu'
 import { drawSteamWisp } from './kitchenEffects'
-import { drawBlanching, drawNoodles, drawPour, drawShop, SHOP_HEIGHT, SHOP_WIDTH } from './shopArt'
-import { guests } from '../core/customers'
+import { drawBlanching, drawNoodles, drawPour, drawShop, drawTrays, SHOP_HEIGHT, SHOP_WIDTH } from './shopArt'
 import stall from './noodle-stall.webp'
 
 export { SHOP_HEIGHT, SHOP_WIDTH } from './shopArt'
@@ -29,20 +29,23 @@ export class NoodleShop extends Phaser.Scene {
     const paintDish = (s: ReturnType<typeof useCooking.getState>) => {
       const ctx = view.getContext()
       ctx.drawImage(counter.getSourceImage() as HTMLCanvasElement, 0, 0)
-      const preview = s.step === 'menu' && s.phase === 'ordering'
-      const recipe = s.mode === 'practice' ? 'special' : guests[s.guestIndex].recipe
-      const empty = (s.step === 'menu' && !preview) || ['ready', 'boiling', 'overdone'].includes(s.step)
+      const waiting = s.step === 'menu' && s.phase !== 'reaction' && s.phase !== 'summary'
+      const blanching = s.step === 'boiling' || s.step === 'overdone'
+      const empty = s.step === 'menu' || blanching
       const dry = s.step === 'drained' || s.step === 'pouring'
-      drawNoodles(ctx, empty ? 'empty' : dry ? 'dry' : 'soup', preview ? recipes[recipe].needs : s.added)
-      if (s.step === 'boiling' || s.step === 'overdone') drawBlanching(ctx)
+      const noodle = s.noodle ?? 'mi'
+      drawNoodles(ctx, empty ? 'empty' : dry ? 'dry' : 'soup', noodle, s.added)
+      if (blanching) drawBlanching(ctx, noodle)
       if (s.step === 'pouring') drawPour(ctx)
+      if (waiting) drawTrays(ctx, Object.keys(noodles) as Noodle[])
+      if (s.step === 'garnish') drawTrays(ctx, shelves[s.shelf].items)
       view.refresh()
       bowlSteam.setVisible(!empty && !dry)
     }
     paintDish(useCooking.getState())
     const unsubscribe = useCooking.subscribe((state, prev) => {
-      if (state.step !== prev.step || state.added !== prev.added || state.mode !== prev.mode ||
-          state.phase !== prev.phase || state.guestIndex !== prev.guestIndex) paintDish(state)
+      if (state.step !== prev.step || state.added !== prev.added || state.noodle !== prev.noodle ||
+          state.phase !== prev.phase || state.shelf !== prev.shelf) paintDish(state)
     })
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, unsubscribe)
     this.events.once(Phaser.Scenes.Events.DESTROY, unsubscribe)

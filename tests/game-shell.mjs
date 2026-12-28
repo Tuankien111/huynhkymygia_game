@@ -19,155 +19,170 @@ async function checkLayout(page, width, height) {
   assert.equal(await page.locator('canvas').count(), 1)
 }
 
-async function cookBowl(page) {
-  await page.getByRole('button', { name: 'Nấu tự do' }).click()
-  await page.getByRole('button', { name: /Mì đặc biệt/ }).click()
-  await page.getByRole('button', { name: 'Trụng mì', exact: true }).click()
-  await page.getByText('Vớt ngay để mì dai ngon!').waitFor({ timeout: 7000 })
-  await page.getByRole('button', { name: 'Vớt mì', exact: true }).click()
-  await page.getByRole('button', { name: 'Chan nước vào tô' }).click()
-  const finish = page.getByRole('button', { name: 'Hoàn thành', exact: true })
-  await finish.waitFor({ timeout: 4000 })
-  assert(await finish.isDisabled())
-  for (const item of ['Cải thìa', 'Xá xíu', 'Trứng']) {
-    await page.getByRole('button', { name: item, exact: true }).click()
-  }
-  await finish.click()
-  await page.getByRole('button', { name: 'Nấu tô tiếp theo' }).click()
-  assert.match(await page.locator('.day-hud').textContent(), /1 tô/)
-  assert.equal(await page.locator('canvas').count(), 1)
+const button = (page, name) => page.getByRole('button', { name, exact: true })
+const amount = async locator => Number((await locator.textContent()).replace(/[^\d-]/g, ''))
+const shelfOf = {
+  egg: 0, pork: 0, mince: 0, shrimp: 1, squid: 1, wonton: 1, greens: 2, chives: 2, sprouts: 2, shallots: 3, chili: 3, lime: 3,
 }
 
-async function serveFirstGuest(page) {
-  await page.locator('.recipe').filter({ hasText: 'Mì xá xíu' }).click()
-  assert.equal(await page.locator('.recipes').count(), 1)
-  await page.locator('.recipe').filter({ hasText: 'Mì trứng' }).click()
-  await page.getByRole('button', { name: 'Trụng mì', exact: true }).click()
-  await page.getByText('Vớt ngay để mì dai ngon!').waitFor({ timeout: 7000 })
-  await page.getByRole('button', { name: 'Vớt mì', exact: true }).click()
-  await page.getByRole('button', { name: 'Chan nước vào tô' }).click()
-  for (const item of ['Trứng', 'Cải thìa']) {
-    await page.getByRole('button', { name: item, exact: true }).click()
-  }
-  await page.getByRole('button', { name: 'Phục vụ', exact: true }).click()
-  await page.getByRole('button', { name: 'Khách tiếp theo' }).click()
-  await page.getByText(/Chú Tư/).first().waitFor({ timeout: 3000 })
-  assert.match(await page.locator('.day-hud').textContent(), /1 tô/)
-}
-
-async function checkDelivery(browser, url, late) {
-  const page = await browser.newPage({ viewport: { width: 320, height: 568 }, hasTouch: true })
-  const button = name => page.getByRole('button', { name, exact: true })
-  const select = dish => page.locator('.recipe').filter({ hasText: dish }).tap()
-  const errors = []
-  page.on('pageerror', error => errors.push(error.message))
-  try {
-    await page.clock.install()
-    await page.goto(url)
-    await select('Mì trứng')
-    await page.clock.fastForward(61000)
-    await button('Khách tiếp theo').tap()
-    await select('Mì xá xíu')
-    await button('Trụng mì').tap()
-    await page.clock.fastForward(3650)
-    await button('Vớt mì').tap()
-    await button('Chan nước vào tô').tap()
-    await page.clock.fastForward(1000)
-    await button('Xá xíu').tap()
-    await button('Cải thìa').tap()
-    await button('Đóng gói').tap()
-    const handoff = button('Giao cho tài xế')
-    assert(await handoff.isDisabled())
-    await button('Gói nước dùng').tap()
-    assert(await handoff.isDisabled())
-    await checkLayout(page, 568, 320)
-    await button('Gói mì').tap()
-    assert(await handoff.isEnabled())
-    assert.equal(await page.getByTestId('cash').textContent(), '88.000₫')
-    if (late) await page.clock.fastForward(51000)
-    else await handoff.tap()
-    await button('Khách tiếp theo').waitFor()
-    assert.equal(await page.getByTestId('cash').textContent(), late ? '70.000₫' : '115.000₫')
-    const comment = await page.locator('.customer-review__comment').textContent()
-    const dialog = page.getByRole('dialog')
-    await button('Trả lời').tap()
-    assert.equal(await dialog.locator('.review-thread > p').textContent(), comment)
-    await dialog.locator('textarea').fill('   ')
-    assert(await button('Gửi trả lời').isDisabled())
-    await dialog.locator('textarea').fill('  Dạ, quán cảm ơn chú!  ')
-    await button('Gửi trả lời').tap()
-    assert.equal(await dialog.locator('.owner-reply p').textContent(), 'Dạ, quán cảm ơn chú!')
-    await button('Đóng sổ').tap()
-    await button('Khách tiếp theo').tap()
-    await select('Mì đặc biệt')
-    await page.clock.fastForward(46000)
-    await button('Xem kết quả').tap()
-    await button('Đánh giá').tap()
-    assert.match(await page.getByTestId('average-stars').textContent(), late ? /1,0/ : /2,3/)
-    for (const name of ['Cô Mai', 'Chú Tư', 'Anh Minh']) {
-      await page.locator('.daily-report').getByText(name, { exact: true }).waitFor()
-    }
-    assert.equal(await page.getByTestId('closing').textContent(), late ? '27.000₫' : '72.000₫')
-    await checkLayout(page, 568, 320)
-    await checkLayout(page, 320, 568)
-    const delivery = page.locator('.daily-report__review').nth(1)
-    assert.equal(await delivery.locator('p').textContent(), comment)
-    await button('Đã trả lời').tap()
-    await button('Sửa').tap()
-    await dialog.locator('textarea').fill('Quán ghi nhận góp ý của chú.')
-    await button('Lưu thay đổi').tap()
-    await button('Đóng sổ').tap()
-    await button('Sang ngày mới').tap()
-    await page.reload()
-    await button('Sổ đánh giá').tap()
-    assert.equal(await dialog.locator('.review-thread').count(), 3)
-    assert.equal(await dialog.locator('.owner-reply p').textContent(), 'Quán ghi nhận góp ý của chú.')
-    await button('Xóa').tap()
-    await button('Xác nhận xóa').tap()
-    await button('Đóng sổ').tap()
-    await page.reload()
-    await button('Sổ đánh giá').tap()
-    assert.equal(await dialog.locator('.owner-reply').count(), 0)
-    await button('Đóng sổ').tap()
-    assert.equal(await page.locator('.day-hud__value').textContent(), '2')
-    assert.deepEqual(errors, [])
-  } finally {
-    await page.close()
-  }
-}
-
-async function checkDayClose(browser, url) {
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 } })
-  try {
-    await page.clock.install()
-    await page.goto(url)
-    const cash = () => page.locator('[data-testid="cash"]').textContent()
-    assert.equal(await cash(), '100.000₫')
-    for (const [i, dish] of ['Mì trứng', 'Mì xá xíu', 'Mì đặc biệt'].entries()) {
-      await page.locator('.recipe').filter({ hasText: dish }).click()
-      await page.getByRole('button', { name: 'Trụng mì', exact: true }).waitFor()
-      await page.clock.fastForward(61000)
-      await page.getByRole('button', { name: i === 2 ? 'Xem kết quả' : 'Khách tiếp theo' }).click()
-    }
-    // Even missed orders consume ingredients. Overhead is applied once per day.
-    assert.equal(await page.locator('[data-testid="closing"]').textContent(), '27.000₫')
-    for (const [width, height] of [[320, 568], [568, 320]]) {
-      await checkLayout(page, width, height)
-      for (const name of ['Tổng kết', 'Theo khách']) {
-        await page.getByRole('button', { name, exact: true }).click()
-        const footer = await page.locator('.daily-report__footer').boundingBox()
-        const amounts = await page.locator('.daily-report > :not(footer) dd')
-          .evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().bottom))
-        assert(amounts.length && amounts.every(bottom => bottom <= footer.y))
-        assert(footer.y + footer.height <= height)
+// Nothing in the panel may be cut off and every tray must stay easy to tap.
+async function checkPanel(page) {
+  const problems = await page.evaluate(() => {
+    const found = []
+    const panel = document.querySelector('.cookbook, .daily-report')
+    const box = panel.getBoundingClientRect()
+    if (panel.scrollHeight > panel.clientHeight + 1) found.push('panel content is clipped')
+    for (const node of panel.querySelectorAll('button, p, dd')) {
+      const rect = node.getBoundingClientRect()
+      if (rect.width && (rect.bottom > box.bottom + 1 || rect.top < box.top - 8 || rect.right > box.right + 1)) {
+        found.push(node.className + ' ' + node.textContent + ' leaves the panel')
       }
     }
-    await page.getByRole('button', { name: 'Sang ngày mới' }).click()
-    assert.equal(await page.locator('.day-hud__value').textContent(), '2')
-    assert.equal(await cash(), '27.000₫')
+    for (const node of document.querySelectorAll('.trays button, .shelf-tabs button, .bowl-slots button')) {
+      const rect = node.getBoundingClientRect()
+      if (rect.width < 40 || rect.height < 40) found.push(node.textContent + ' is too small')
+    }
+    return found
+  })
+  assert.deepEqual(problems, [])
+}
+
+async function boilNoodles(page, noodle) {
+  await button(page, noodle === 'mi' ? 'Trụng sợi mì' : 'Trụng hủ tiếu').click()
+  await page.clock.fastForward(3650)
+  await button(page, 'Vớt sợi').click()
+  await button(page, 'Chan nước dùng').click()
+  await page.clock.fastForward(1000)
+  await page.locator('.bowl-slots').waitFor()
+}
+
+async function addItem(page, item) {
+  await page.locator('.shelf-tabs button').nth(shelfOf[item]).click()
+  assert.equal(await page.locator('.trays button').count(), 3)
+  await page.locator(`.trays [data-item="${item}"]`).click()
+}
+
+// Orders are random, so the cook reads the picture ticket like a player does.
+async function cookTicket(page) {
+  const lines = await page.locator('.ticket li').evaluateAll(nodes => nodes.map(node => ({ ...node.dataset })))
+  const [noodle, ...needs] = lines
+  await boilNoodles(page, noodle.item)
+  for (const { item, count } of needs) for (let i = 0; i < Number(count); i++) await addItem(page, item)
+  assert.equal(await page.locator('.ticket [data-state="open"], .ticket [data-state="broken"]').count(), 0)
+}
+
+async function handOver(page) {
+  const pack = button(page, 'Đóng gói')
+  if (!await pack.count()) return button(page, 'Phục vụ').click()
+  await pack.click()
+  const handoff = button(page, 'Giao cho tài xế')
+  await checkPanel(page)
+  assert(await handoff.isDisabled())
+  await button(page, 'Gói nước dùng').click()
+  await button(page, 'Gói mì').click()
+  await handoff.click()
+}
+
+async function checkPractice(page) {
+  await button(page, 'Nấu tự do').click()
+  await page.clock.install()
+  await boilNoodles(page, 'hutieu')
+  for (const item of ['shrimp', 'shrimp', 'chili', 'lime', 'egg', 'wonton', 'squid']) await addItem(page, item)
+  assert.equal(await page.locator('.bowl-slots button').count(), 6)
+  await page.getByText('Tô đầy rồi! Bớt một món trước nhé.').waitFor()
+  await page.locator('.bowl-slots button').first().click()
+  assert.equal(await page.locator('.bowl-slots button').count(), 5)
+  await button(page, 'Hoàn thành').click()
+  await button(page, 'Nấu tô tiếp theo').click()
+  assert.match(await page.locator('.day-hud').textContent(), /1 tô/)
+  await button(page, 'Vào ca phục vụ').click()
+  await page.locator('.ticket').waitFor()
+}
+
+async function checkDay(browser, url) {
+  const page = await browser.newPage({ viewport: { width: 320, height: 568 }, hasTouch: true })
+  const errors = []
+  page.on('pageerror', error => errors.push(error.message))
+  const both = async () => {
+    for (const [width, height] of [[568, 320], [320, 568]]) {
+      await checkLayout(page, width, height)
+      await checkPanel(page)
+    }
+  }
+  try {
+    await page.clock.install()
+    await page.goto(url)
+    await page.evaluate(() => localStorage.setItem('huynh-ky-my-gia:reviews:v1', JSON.stringify([
+      { id: 1, day: 1, guestId: 'mai', stars: 4, comment: 'Đánh giá từ bản trước.', reply: '' },
+    ])))
+    await page.reload()
+    let cash = 100000
+    const outcomes = ['Đúng món, sợi chuẩn', 'Sai món', 'Đúng món, sợi chuẩn', 'Lỡ đơn', 'Đúng món, sợi chuẩn']
+    for (const [i, outcome] of outcomes.entries()) {
+      await page.locator('.customer-bubble__heading').getByText(`${i + 1}/5`).waitFor()
+      if (i === 0) await both()
+      if (outcome === 'Lỡ đơn') {
+        await button(page, 'Trụng sợi mì').click()
+        await page.clock.fastForward(76000)
+      } else {
+        if (outcome === 'Sai món') await boilNoodles(page, await page.locator('.ticket li').first().getAttribute('data-item'))
+        else await cookTicket(page)
+        if (i === 0) await both()
+        await handOver(page)
+      }
+      assert.equal(await page.locator('[data-outcome]').textContent(), outcome, `order ${i + 1}`)
+      cash += await amount(page.getByTestId('order-net')) - (i === 4 ? 30000 : 0)
+      assert.equal(await amount(page.getByTestId('cash')), cash)
+      // The verdict stays secret until the day ends.
+      assert.match(await page.locator('.day-score').textContent(), /Sao bí mật/)
+      assert.equal(await page.locator('.game-shell').getByText('★').count(), 0)
+      if (i < 2) await both()
+      await button(page, i === 4 ? 'Xem kết quả' : 'Khách tiếp theo').click()
+    }
+    assert.equal(await amount(page.getByTestId('closing')), cash)
+    for (const name of ['Theo khách', 'Tổng kết', 'Đánh giá']) {
+      await button(page, name).click()
+      await both()
+    }
+    const stars = []
+    for (let i = 0; i < 5; i++) {
+      assert.equal(await page.getByTestId('average-stars').textContent(), '?')
+      await button(page, 'Mở đánh giá').click()
+      stars.push(Number.parseInt(await page.locator('.secret-review [role="img"]').getAttribute('aria-label')))
+      await both()
+      if (i < 4) await button(page, 'Đánh giá tiếp theo').click()
+    }
+    const average = (stars.reduce((a, b) => a + b) / 5).toFixed(1).replace('.', ',')
+    assert.equal(await page.getByTestId('average-stars').textContent(), average)
+    assert.match(await page.locator('.day-score').textContent(), new RegExp(average))
+
+    const comment = await page.locator('.secret-review p').textContent()
+    const dialog = page.getByRole('dialog')
+    await button(page, 'Trả lời').click()
+    assert.equal(await dialog.locator('.review-thread > p').textContent(), comment)
+    await dialog.locator('textarea').fill('   ')
+    assert(await button(page, 'Gửi trả lời').isDisabled())
+    await dialog.locator('textarea').fill('  Dạ, quán cảm ơn!  ')
+    await button(page, 'Gửi trả lời').click()
+    await button(page, 'Sửa').click()
+    await dialog.locator('textarea').fill('Quán ghi nhận góp ý.')
+    await button(page, 'Lưu thay đổi').click()
+    await button(page, 'Đóng sổ').click()
+    await button(page, 'Sang ngày mới').click()
     await page.reload()
     assert.equal(await page.locator('.day-hud__value').textContent(), '2')
-    assert.equal(await cash(), '27.000₫')
+    assert.equal(await amount(page.getByTestId('cash')), cash)
+    await page.getByRole('button', { name: /Sổ đánh giá/ }).click()
+    assert.equal(await dialog.locator('.review-thread').count(), 6)
+    await dialog.getByText('Ngày 1 · Mì trứng').first().waitFor()
+    assert.equal(await dialog.locator('.owner-reply p').textContent(), 'Quán ghi nhận góp ý.')
+    await button(page, 'Xóa').click()
+    await button(page, 'Xác nhận xóa').click()
+    await button(page, 'Đóng sổ').click()
+    await page.reload()
+    await page.getByRole('button', { name: /Sổ đánh giá/ }).click()
+    assert.equal(await dialog.locator('.owner-reply').count(), 0)
+    assert.deepEqual(errors, [])
   } finally {
     await page.close()
   }
@@ -188,19 +203,17 @@ async function checkGame(engine, url) {
       assert.equal(await page.locator('h1').textContent(), 'Huỳnh Ký Mỳ Gia')
       assert.equal(await page.locator('.day-hud__value').textContent(), '1')
       const sizes = mobile
-        ? [[390, 844], [844, 390], [390, 844], [320, 568], [568, 320], [375, 667], [480, 640]]
+        ? [[390, 844], [844, 390], [390, 844], [320, 568], [568, 320], [375, 667], [480, 640], [390, 844]]
         : [[1366, 768]]
       for (const [width, height] of sizes) {
         console.log(engine.name(), width, height)
         await checkLayout(page, width, height)
+        await checkPanel(page)
       }
-      if (mobile) await cookBowl(page)
-      else await serveFirstGuest(page)
+      await checkPractice(page)
       await page.close()
     }
-    await checkDayClose(browser, url)
-    await checkDelivery(browser, url, false)
-    await checkDelivery(browser, url, true)
+    await checkDay(browser, url)
     assert.deepEqual(errors, [])
   } finally {
     await browser.close()

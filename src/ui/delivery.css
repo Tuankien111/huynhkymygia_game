@@ -89,31 +89,6 @@
   line-height: 1.2;
 }
 
-.customer-review {
-  border-top: 1px solid #b77f5166;
-  margin-top: .25em;
-  padding-top: .15em;
-}
-
-.customer-review__rating {
-  display: block;
-  color: #d78208;
-  font-size: clamp(.78rem, 5cqw, 1.2rem);
-  letter-spacing: .08em;
-  line-height: 1.1;
-  white-space: nowrap;
-}
-
-.customer-review__empty { color: #87603e }
-
-.customer-bubble .customer-review__comment {
-  margin-top: .18em;
-  color: #623d2c;
-  font-size: clamp(.68rem, 4.3cqw, .97rem);
-  line-height: 1.2;
-  font-weight: 600;
-}
-
 @media (hover: hover) {
   .packing__item:hover:enabled { background: #ffe4a2 }
 }

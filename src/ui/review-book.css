@@ -76,15 +76,6 @@
 .reply-submit:disabled { opacity: .55 }
 .reply-link { background: #e1ebca; white-space: nowrap }
 .review-thread > .reply-link { margin-top: .5rem }
-.customer-review .reply-link {
-  pointer-events: auto;
-  margin-top: .28rem;
-  padding: .1rem .55rem;
-  font-size: clamp(.72rem, 4cqw, .86rem);
-  min-height: 28px;
-  background: #205849;
-  color: #fff6db;
-}
 .book-link { margin-inline-start: .5rem }
 @media (max-height: 25rem) {
   .review-book { max-height: 97dvh }
