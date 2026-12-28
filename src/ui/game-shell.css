@@ -64,17 +64,21 @@ h1,h2,strong { font-family: var(--serif) }
 }
 .seal { width: 3.25rem; flex: none }
 h1 { font-size: clamp(1.6rem, 3.5vw, 2.25rem); text-shadow: 0 2px 2px #0006; line-height: 1.1 }
-.day-hud, .day-hud span { display: flex; align-items: center; gap: .3rem }
+.day-hud, .day-hud > span { display: flex; align-items: center; gap: .3rem }
 .day-hud {
   margin-left: auto;
   font-weight: 650;
   font-size: .94rem;
+  font-variant-numeric: tabular-nums;
   color: #ffdea1;
   white-space: nowrap;
   gap: .9rem;
 }
-.day-hud span + span { border-left: 1px solid #dcb57870; padding-left: .9rem }
+.day-hud > span + span { border-left: 1px solid #dcb57870; padding-left: .9rem }
 .day-hud svg { width: 1.45rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round }
+.day-hud__cash { color: #ffdda0 }
+.day-hud__cash[data-negative='true'] { color: #ffae96 }
+.day-hud__cash svg { fill: #dba46229 }
 .game-stage {
   position: relative;
   container-type: inline-size;
@@ -245,49 +249,55 @@ h2 { font-size: clamp(1.55rem, 2.55vw, 1.9rem); color: #61291d; line-height: 1.1
 }
 .recipe strong { display: block; font-size: 1.23rem; color: #632f20 }
 .recipe small { display: block; font-size: .77rem; margin-top: 4px; color: #764b33 }
-.recipe .arrow { font: bold 1.65rem var(--serif); color: #a6492d; margin-left: auto }
+.recipe__price {
+  margin-left: auto;
+  color: var(--jade);
+  font-size: .88rem;
+  font-weight: 750;
+  white-space: nowrap;
+}
 .bowl { display: block; width: 8rem; margin: auto }
 .recipe .bowl { width: 30%; margin: 0; flex: none }
 .cooking,.result { display: flex; flex-direction: column; min-height: 24rem; gap: 1rem; justify-content: center }
 .cook-heading,.steps,.scale,.toppings { display: flex; justify-content: space-between; align-items: center }
 .restart { text-decoration: underline; text-underline-offset: .22rem; font-size: .85rem; color: #733b26; padding-block: .5rem }
 .service-menu .order-hint {
-  min-height: 1.35em;
   margin-top: .5rem;
   color: #94311e;
   font-weight: 700;
   line-height: 1.35;
 }
+.service-menu .order-hint:empty { margin-top: 0 }
+.practice-option { margin-top: .3rem }
+.service-menu .practice-option p { font-size: .74rem; line-height: 1.2; color: #764b33 }
 .service-switch {
-  align-self: center;
   min-height: 28px;
-  margin-top: .4rem;
   padding: .2rem .75rem;
   font-weight: 700;
 }
+.service-result { gap: .65rem }
 .service-result .bowl { width: 6rem }
-.shift-summary h2 { font-family: "Times New Roman", serif }
-.shift-summary__list {
+.order-settlement {
   display: grid;
-  gap: .3rem;
-  list-style: none;
+  gap: .2rem;
   margin: 0;
-  padding: 0;
+  font-size: .84rem;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
 }
-.shift-summary__list li {
+.order-settlement > div {
   display: flex;
-  align-items: center;
   justify-content: space-between;
   gap: .5rem;
-  padding: .38rem .6rem;
-  border: 1px solid #bd8854;
-  border-radius: .5rem;
-  background: #fff3d7;
-  font-size: .9rem;
-  font-weight: 650;
 }
-.shift-summary__outcome { color: var(--jade); text-align: right }
-.shift-summary__outcome--missed { color: #94311e }
+.order-settlement dd { margin: 0; white-space: nowrap; font-weight: 650 }
+.order-settlement__net {
+  padding-top: .3rem;
+  border-top: 1px solid #bd8854;
+  color: var(--jade);
+  font-weight: 750;
+}
+.order-settlement__net[data-negative='true'] { color: #94311e }
 .steps { list-style: none; padding: 0; margin: 0; gap: .3rem; color: #866543; font-size: .77rem; font-weight: 650 }
 .steps li { display: flex; align-items: center; gap: .25rem }
 .steps span {
@@ -359,29 +369,33 @@ h2 { font-size: clamp(1.55rem, 2.55vw, 1.9rem); color: #61291d; line-height: 1.1
     padding-block: .8rem;
     gap: 1rem;
   }
-  .game-header { gap: 6px; padding: 0; border: 0 }
-  .seal { width: 2.2rem }
-  h1 { font-size: clamp(1.2rem, 5.6vw, 1.6rem) }
-  .day-hud { font-size: .8rem; gap: .45rem }
-  .day-hud span + span { padding-left: .45rem }
-  .day-hud svg { width: 1.1rem }
+  .game-shell:has(.daily-report) {
+    --panel: 15rem;
+    grid-template-rows: 2.5rem auto minmax(var(--panel), auto);
+  }
+  .game-header { display: grid; grid-template-columns: auto 1fr; gap: .12rem 6px; padding: 0; border: 0 }
+  .seal { grid-area: 1 / 1 / span 2; width: 2.2rem }
+  h1 { grid-area: 1 / 2; font-size: clamp(1.15rem, 5vw, 1.32rem) }
+  .day-hud { grid-area: 2 / 2; margin-left: 0; font-size: .8rem; line-height: 1.15; gap: .45rem }
+  .day-hud > span + span { padding-left: .45rem }
+  .day-hud svg { width: .95rem }
   .cookbook { height: 100%; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: .35rem; --pad: .9rem }
-  .section-label,.arrow,.recipe small,.instruction .bowl,.result .bowl { display: none }
+  .section-label,.recipe small,.instruction .bowl,.result .bowl { display: none }
   .recipes { grid-template-columns: repeat(3, 1fr); margin-top: .45rem; gap: 6px }
   .recipe { display: grid; justify-items: center; text-align: center; padding: 6px 1px; gap: .25rem }
   .recipe .bowl { width: min(100%, 10svh); margin: auto }
   .recipe strong { font-size: clamp(.88rem, 3.8vw, 1.07rem); line-height: 1.2 }
+  .recipe__price { margin-left: 0; font-size: .75rem }
   .service-menu { gap: 0 }
   .service-menu .recipe .bowl { width: min(100%, 7svh, 3.7rem) }
   .service-menu .order-hint { margin-top: .4rem }
-  .service-switch { margin-top: .22rem }
   h2 { font-size: 1.35rem }
   .primary { font-size: .94rem; min-height: 40px }
   .restart { padding-block: .2rem }
   .result { gap: .8rem }
   .result .section-label { display: flex; margin: 0 }
-  .shift-summary { gap: .3rem }
-  .shift-summary__list li { padding: .14rem .55rem; font-size: .85rem }
+  .service-result { gap: .3rem }
+  .order-settlement { font-size: .75rem; gap: .15rem }
   .toppings button { padding: 3px 0; display: flex; align-items: center; justify-content: center; height: 40px; font-size: .74rem }
   .garnish { margin: 0; width: 1.7rem }
   .instruction { gap: .3rem }
@@ -391,6 +405,8 @@ h2 { font-size: clamp(1.55rem, 2.55vw, 1.9rem); color: #61291d; line-height: 1.1
 }
 @media (max-width: 22rem) {
   .seal { display: none }
+  .game-header { grid-template-columns: 1fr }
+  .game-header h1, .day-hud { grid-column: 1 }
   .garnish { width: 1.4rem }
   .toppings { gap: 4px }
 }
@@ -407,11 +423,13 @@ h2 { font-size: clamp(1.55rem, 2.55vw, 1.9rem); color: #61291d; line-height: 1.1
   .game-header { grid-column: 2; padding: 0; gap: .4rem; border: none }
   h1 { font-size: 1.14rem }
   .day-hud { gap: .4rem; font-size: .76rem }
-  .day-hud span + span { padding-left: .4rem }
+  .day-hud > span + span { padding-left: .4rem }
   .seal, .day-hud svg, .section-label, .instruction .bowl { display: none }
+  .day-hud__cash svg { display: block; width: .95rem }
   .cookbook { --pad: .9rem; min-height: 0 }
   h2 { font-size: 1.28rem }
   .result .bowl { width: 4rem }
+  .service-result .bowl { display: none }
   .recipes { margin-top: .55rem; gap: .48rem }
   .recipe .bowl { width: min(20%, 16svh) }
   .recipe { padding: 2px 8px; gap: .5rem }
@@ -419,11 +437,15 @@ h2 { font-size: clamp(1.55rem, 2.55vw, 1.9rem); color: #61291d; line-height: 1.1
   .service-menu .recipes { gap: .36rem }
   .service-menu .recipe .bowl { width: min(16%, 12svh) }
   .service-menu .order-hint { margin-top: .4rem }
-  .service-switch { margin-top: .2rem }
   .restart { padding-block: .15rem }
   .primary { min-height: 40px }
   .instruction { min-height: 5.4rem; gap: 6px }
   .toppings button { padding: 2px 0 }
   .garnish { width: 2rem }
   .meter { margin-top: .65rem }
+}
+@media (orientation: landscape) and (min-width: 29.01rem) and (max-width: 40rem) and (max-height: 36rem) {
+  .game-shell { grid-template-rows: 2.35rem auto }
+  .game-header { display: grid; gap: .1rem }
+  .day-hud { margin-left: 0; line-height: 1.15 }
 }

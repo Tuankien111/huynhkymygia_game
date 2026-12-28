@@ -1,13 +1,18 @@
 import { useEffect, useRef } from 'react'
 import { useGameStore } from '../core'
 import { mountGame } from '../game'
+import { statement } from '../core/accounts'
 import { useCooking } from '../core/cooking'
+import { money } from '../core/pricing'
 import { CustomerOverlay } from './CustomerOverlay'
 import { Cooking, Station } from './Cooking'
 
 function DayHud() {
   const day = useGameStore(state => state.day)
+  const cash = useGameStore(state => state.cash)
   const served = useCooking(state => state.served)
+  const results = useCooking(state => state.results)
+  const { closing } = statement(results, cash)
 
   return (
     <output className="day-hud">
@@ -15,6 +20,10 @@ function DayHud() {
       <span aria-label="Số tô đã nấu">
         <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 14h26c-1 7-6 11-13 11S5 21 3 14Zm8 14h10M10 10c-4-4 3-4 0-7m6 7c-4-4 3-4 0-7m6 7c-4-4 3-4 0-7" /></svg>
         {served} tô
+      </span>
+      <span className="day-hud__cash" role="group" aria-label="Tiền quán" data-negative={closing < 0}>
+        <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="12" /><path d="m16 11 5 5-5 5-5-5Z" /></svg>
+        <b data-testid="cash">{money(closing)}</b>
       </span>
     </output>
   )

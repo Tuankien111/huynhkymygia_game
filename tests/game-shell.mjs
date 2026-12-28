@@ -55,6 +55,43 @@ async function serveFirstGuest(page) {
   assert.match(await page.locator('.day-hud').textContent(), /1 tô/)
 }
 
+async function checkDayClose(browser, url) {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } })
+  try {
+    await page.clock.install()
+    await page.goto(url)
+    const cash = () => page.locator('[data-testid="cash"]').textContent()
+    assert.equal(await cash(), '100.000₫')
+    for (const [i, dish] of ['Mì trứng', 'Mì xá xíu', 'Mì đặc biệt'].entries()) {
+      await page.locator('.recipe').filter({ hasText: dish }).click()
+      await page.getByRole('button', { name: 'Trụng mì', exact: true }).waitFor()
+      await page.clock.fastForward(61000)
+      await page.getByRole('button', { name: i === 2 ? 'Xem kết quả' : 'Khách tiếp theo' }).click()
+    }
+    // Even missed orders consume ingredients. Overhead is applied once per day.
+    assert.equal(await page.locator('[data-testid="closing"]').textContent(), '27.000₫')
+    for (const [width, height] of [[320, 568], [568, 320]]) {
+      await checkLayout(page, width, height)
+      for (const name of ['Tổng kết', 'Theo khách']) {
+        await page.getByRole('button', { name, exact: true }).click()
+        const footer = await page.locator('.daily-report__footer').boundingBox()
+        const amounts = await page.locator('.daily-report > :not(footer) dd')
+          .evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().bottom))
+        assert(amounts.length && amounts.every(bottom => bottom <= footer.y))
+        assert(footer.y + footer.height <= height)
+      }
+    }
+    await page.getByRole('button', { name: 'Sang ngày mới' }).click()
+    assert.equal(await page.locator('.day-hud__value').textContent(), '2')
+    assert.equal(await cash(), '27.000₫')
+    await page.reload()
+    assert.equal(await page.locator('.day-hud__value').textContent(), '2')
+    assert.equal(await cash(), '27.000₫')
+  } finally {
+    await page.close()
+  }
+}
+
 async function checkGame(engine, url) {
   const browser = await engine.launch()
   try {
@@ -80,6 +117,7 @@ async function checkGame(engine, url) {
       else await serveFirstGuest(page)
       await page.close()
     }
+    await checkDayClose(browser, url)
     assert.deepEqual(errors, [])
   } finally {
     await browser.close()

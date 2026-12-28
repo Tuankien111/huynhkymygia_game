@@ -2,7 +2,10 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { useCooking, blanch, pourDuration, recipes, type Recipe } from './cooking'
 
 const get = useCooking.getState
-beforeEach(() => get().practice())
+beforeEach(() => {
+  useCooking.setState(useCooking.getInitialState(), true)
+  get().practice()
+})
 
 describe('cooking', () => {
   it('rejects early lifts and allows retry after missed or late lifts', () => {

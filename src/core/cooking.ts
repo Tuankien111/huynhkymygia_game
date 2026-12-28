@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { loadOpening, saveOpening, statement } from './accounts'
 import { guests, type Outcome, type Service } from './customers'
 
 export const toppings = {
@@ -33,6 +34,9 @@ const fresh: Bowl = {
 }
 
 type Cooking = Bowl & Service & {
+  day: number
+  cash: number
+  closeDay: () => void
   served: number
   choose: (recipe: Recipe, now?: number) => void
   act: (now: number) => void
@@ -68,10 +72,23 @@ function finishOrder(state: Cooking, outcome: Outcome): Partial<Cooking> {
   }
 }
 
-export const useCooking = create<Cooking>()(set => ({
+export const useCooking = create<Cooking>()((set, get) => ({
   ...freshShift,
-  startShift: () => set(freshShift),
-  practice: () => set({ ...freshShift, mode: 'practice' }),
+  ...loadOpening(),
+  closeDay: () => {
+    const s = get()
+    if (s.mode !== 'shift' || s.phase !== 'summary' || s.results.length !== guests.length) return
+
+    const day = s.day + 1
+    const cash = statement(s.results, s.cash).closing
+    set({ ...freshShift, day, cash })
+    if (get().day === day) saveOpening(day, cash)
+  },
+  startShift: () => set(s => s.mode === 'practice' ? freshShift : s),
+  practice: () => set(s => {
+    if (s.mode !== 'shift' || s.phase !== 'ordering' || s.guestIndex !== 0 || s.results.length > 0) return s
+    return { ...freshShift, mode: 'practice' }
+  }),
   nextGuest: () => set(s => {
     if (s.mode !== 'shift' || s.phase !== 'reaction') return s
     const guestIndex = s.guestIndex + 1
