@@ -19,6 +19,9 @@ Foundation → Chinatown kitchen art → cooking → customers → daily account
 ## Phase 5 playtest
 Serve Cô Mai at the counter. For Chú Tư's delivery, cook mì xá xíu, choose **Đóng gói**, pack the noodles and broth separately, then select **Giao cho tài xế**. The original 50-second timer includes packing. Serve Anh Minh and open **Xem kết quả → Đánh giá**. A perfect bowl earns five stars, a regular bowl earns four and an expired order earns one. Delivery uses the same prices and costs as counter service. **Sang ngày mới** saves the next opening day and cash locally in the current browser.
 
+## Customer feedback
+Each order draws one line from `src/core/reviewComments.ts` for its guest and outcome, excluding the guest's five most recent lines. Select **Trả lời** after an order or under **Đánh giá** to post a reply as the shop owner. **Sổ đánh giá** in the opening menu shows the latest 90 reviews and lets the player edit or remove replies. The browser saves this history separately from the day checkpoint. Reloading an unfinished day retains the reviews, even if the player serves the same guest again.
+
 ## GitHub Pages playtest
 GitHub Pages serves the generated `/docs` folder on `temp-release`. Integrate the desired feature branches there and run `npm run build -- --base ./ --outDir docs` on that branch. Keep `docs/.nojekyll` in the release commit and publish the complete generated folder together. The relative asset paths allow the game to run under the repository subpath. To test a published build, set `GAME_TEST_URL` to the full Pages URL and run `node tests/game-shell.mjs`.
 

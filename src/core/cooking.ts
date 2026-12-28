@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { loadOpening, saveOpening, statement } from './accounts'
 import { guests, type Outcome, type Service } from './customers'
-import { isDelivery } from './reviews'
+import { isDelivery, loadReviews, recordReview, replyLimit, type Review } from './reviews'
 
 export const toppings = {
   egg: 'Trứng',
@@ -39,6 +39,9 @@ const fresh: Bowl = {
 type Cooking = Bowl & Service & {
   day: number
   cash: number
+  reviews: Review[]
+  archiveAvailable: boolean
+  respond: (id: number, text: string | null) => void
   closeDay: () => void
   served: number
   choose: (recipe: Recipe, now?: number) => void
@@ -73,12 +76,22 @@ function finishOrder(state: Cooking, outcome: Outcome): Partial<Cooking> {
     phase: 'reaction',
     deadline: null,
     results: [...state.results, outcome],
+    reviews: recordReview(state.reviews, guests[state.guestIndex], outcome, state.day),
   }
 }
 
 export const useCooking = create<Cooking>()((set, get) => ({
   ...freshShift,
   ...loadOpening(),
+  reviews: loadReviews(),
+  archiveAvailable: true,
+  respond: (id, text) => set(s => {
+    const reply = text?.trim() ?? ''
+    if (text !== null && (!reply || reply.length > replyLimit)) return s
+    const current = s.reviews.find(review => review.id === id)
+    if (!current || current.reply === reply) return s
+    return { reviews: s.reviews.map(review => review.id === id ? { ...review, reply } : review) }
+  }),
   closeDay: () => {
     const s = get()
     if (s.mode !== 'shift' || s.phase !== 'summary' || s.results.length !== guests.length) return

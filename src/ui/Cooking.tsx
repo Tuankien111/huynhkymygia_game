@@ -5,6 +5,7 @@ import { allAdded, blanch, pourDuration, recipes, toppings, useCooking, type Rec
 import { guests, type Outcome } from '../core/customers'
 import { money, prices } from '../core/pricing'
 import { isDelivery } from '../core/reviews'
+import { ReviewButton } from './ReviewBook'
 import { DailyReport } from './DailyReport'
 import { Bowl, Garnish } from './FoodArt'
 import './delivery.css'
@@ -65,7 +66,7 @@ function OrderChannel({ delivery }: { delivery: boolean }) {
 }
 
 function Menu() {
-  const { mode, phase, guestIndex, choose, hint, practice, startShift } = useCooking()
+  const { mode, phase, guestIndex, choose, hint, practice, startShift, reviews } = useCooking()
   const inShift = mode === 'shift'
   const canSwitch = !inShift || (phase === 'ordering' && guestIndex === 0)
 
@@ -88,6 +89,7 @@ function Menu() {
       <button type="button" className="restart service-switch" onClick={inShift ? practice : startShift}>
         {inShift ? 'Nấu tự do' : 'Vào ca phục vụ'}
       </button>
+      {inShift && reviews.length > 0 && <ReviewButton />}
       <p>Nấu thử không ảnh hưởng tiền quán.</p>
     </div>}
   </section>
