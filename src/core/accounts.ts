@@ -1,3 +1,4 @@
+import { items, type Stock } from './market'
 import type { OrderResult } from './customers'
 import { ordersPerDay } from './orders'
 import { dailyOverhead, startingCash } from './pricing'
@@ -13,13 +14,13 @@ export type Statement = {
   closing: number
 }
 
-export function statement(results: readonly OrderResult[], opening: number): Statement {
+export function statement(results: readonly OrderResult[], opening: number, count = ordersPerDay, spent?: number): Statement {
   const sum = (key: 'sale' | 'tip' | 'repaid' | 'cost') => results.reduce((total, line) => total + line[key], 0)
   const sales = sum('sale')
   const tips = sum('tip')
   const repaid = sum('repaid')
-  const ingredients = sum('cost')
-  const overhead = results.length === ordersPerDay ? dailyOverhead : 0
+  const ingredients = spent ?? sum('cost')
+  const overhead = results.length === count ? dailyOverhead : 0
   const profit = sales + tips + repaid - ingredients - overhead
   return { opening, sales, tips, repaid, ingredients, overhead, profit, closing: opening + profit }
 }
@@ -31,7 +32,7 @@ const checkpointVersion = 1
 export type Debt = { day: number; dish: string; amount: number }
 export const totalDebt = (debts: readonly Debt[]) => debts.reduce((total, { amount }) => total + amount, 0)
 
-type Opening = { day: number; cash: number; debts: Debt[] }
+type Opening = { before?: Stock; stock?: Stock; spent?: number; day: number; cash: number; debts: Debt[] }
 type Checkpoint = Omit<Opening, 'debts'> & { version: typeof checkpointVersion; debts?: unknown }
 
 function isCheckpoint(value: unknown): value is Checkpoint {
@@ -52,12 +53,28 @@ function readDebts(value: unknown): Debt[] {
   return Array.isArray(value) && value.length <= 20 && value.every(isDebt) ? value : []
 }
 
+function readStock(stock?: Stock): Stock | undefined {
+  if (!stock || typeof stock !== 'object' || Array.isArray(stock)) return
+  const clean: Stock = {}
+  for (const item of items) {
+    const n = stock[item] ?? 0
+    if (!Number.isSafeInteger(n) || n < 0 || n > 999) return
+    clean[item] = n
+  }
+  return clean
+}
+
 export function loadOpening(): Opening {
   try {
     const raw = globalThis.localStorage?.getItem(checkpointKey)
     const checkpoint: unknown = raw ? JSON.parse(raw) : null
     if (isCheckpoint(checkpoint)) {
-      return { day: checkpoint.day, cash: checkpoint.cash, debts: readDebts(checkpoint.debts) }
+      const stock = readStock(checkpoint.stock)
+      const market = stock
+        ? { before: readStock(checkpoint.before), stock,
+            spent: Number.isSafeInteger(checkpoint.spent) && checkpoint.spent! >= 0 ? checkpoint.spent : 0 }
+        : {}
+      return { ...market, day: checkpoint.day, cash: checkpoint.cash, debts: readDebts(checkpoint.debts) }
     }
   } catch {
     // The game can start without a readable checkpoint.
@@ -65,8 +82,8 @@ export function loadOpening(): Opening {
   return { day: 1, cash: startingCash, debts: [] }
 }
 
-export function saveOpening(day: number, cash: number, debts: readonly Debt[]): void {
-  const checkpoint = { version: checkpointVersion, day, cash, debts }
+export function saveOpening(day: number, cash: number, debts: readonly Debt[], stock?: Stock, spent?: number, before?: Stock): void {
+  const checkpoint = { version: checkpointVersion, day, cash, debts, stock, spent, before }
   if (!isCheckpoint(checkpoint)) return
 
   try {

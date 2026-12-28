@@ -6,8 +6,8 @@
 .trays button:nth-child(1) { left: 1% }
 .trays button:nth-child(2) { left: 34.5% }
 .trays button:nth-child(3) { left: 67.5% }
-.trays--noodles button:nth-child(1) { left: 16% }
-.trays--noodles button:nth-child(2) { left: 52.5% }
+
+
 .tray-name {
   position: absolute;
   left: 50%;
@@ -154,3 +154,5 @@
 @media (max-height: 36rem) and (orientation: portrait) {
   .cookbook.kitchen p { font-size: .72rem; line-height: 1.05 }
 }
+
+.trays button:disabled {background:#45211770;color:#76534a}

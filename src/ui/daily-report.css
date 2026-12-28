@@ -425,3 +425,6 @@
     margin-left: auto;
   }
 }
+
+.daily-report__guest-picker:has(button:nth-child(6)) {overflow-x:auto;max-width:100%}
+.daily-report__guest-picker:has(button:nth-child(6)) button {flex:0 0 auto}

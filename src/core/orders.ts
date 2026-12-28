@@ -23,7 +23,7 @@ type Bowl = { noodle: Noodle | null; added: readonly Topping[] }
 const pick = <T>(items: readonly T[], random: Random) => items[Math.floor(random() * items.length)]
 const isMain = (item: Topping) => [...shelves.meat.items, ...shelves.sea.items].some(main => main === item)
 
-function placeOrder(guest: Guest, dish: typeof dishes[number], random: Random, plain: boolean): Order {
+export function placeOrder(guest: Guest, dish: typeof dishes[number], random: Random, plain: boolean): Order {
   return { ...placeDish(guest, dish, random, plain), trouble: isTroublemaker(guest.id) && random() >= 1 - troubleChance }
 }
 

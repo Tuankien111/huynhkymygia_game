@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { blanch, hintDays, pourDuration, troubleContext, useCooking } from '../core/cooking'
+import { blockedChoice, blanch, hintDays, pourDuration, troubleContext, useCooking } from '../core/cooking'
 import { isDelivery, type Outcome } from '../core/customers'
 import { bowlSlots, noodles, shelves, toppings, type Noodle, type Shelf } from '../core/menu'
 import { countOf } from '../core/orders'
@@ -26,21 +26,22 @@ export const outcomeLabels: Record<Outcome, string> = {
 
 // Controls placed over the pot, bowl and trays in the scene.
 export function Station() {
+  const stock = useCooking(s => s.mode === 'shift' ? s.stock : undefined)
   const { step, phase, shelf, added, add, choose } = useCooking()
   if (step === 'menu' && (phase === 'ordering' || phase === 'cooking')) {
     return <div className="trays trays--noodles">
-      {noodleKeys.map(id => <button key={id} type="button" aria-label={'Trụng ' + noodles[id].toLowerCase()}
+      {noodleKeys.map(id => <button key={id} disabled={!!stock && !stock[id]} type="button" aria-label={'Trụng ' + noodles[id].toLowerCase()}
         onClick={() => choose(id, performance.now())}>
-        <span className="tray-name">{noodles[id]}</span>
+        <span className="tray-name">{noodles[id]}{stock && ' · ' + (stock[id] || 0)}</span>
       </button>)}
     </div>
   }
   if (step === 'garnish' && phase !== 'trouble') return <div className="trays">
     {shelves[shelf].items.map(item => {
       const count = countOf(added, item)
-      return <button key={item} type="button" data-item={item}
+      return <button key={item} type="button" data-item={item} disabled={!!stock && !stock[item]}
         aria-label={'Thêm ' + toppings[item].toLowerCase()} onClick={() => add(item)}>
-        <span className="tray-name">{toppings[item]}</span>
+        <span className="tray-name">{toppings[item]}{stock && ' · ' + (stock[item] || 0)}</span>
         {count > 0 && <b className="tray-count">{count}</b>}
       </button>
     })}
@@ -228,10 +229,10 @@ function TroubleChoices() {
   const { title, choices } = describeTrouble(guestId, troubleContext(s))
   return <section className="cookbook trouble" aria-labelledby="trouble-title">
     <h2 id="trouble-title">{title}</h2>
-    {choices.map(({ id, label, detail }) => <button type="button" key={id} data-choice={id}
+    {choices.map(({ id, label, detail }) => <button type="button" key={id} data-choice={id} disabled={blockedChoice(s,id)}
       onClick={() => s.decide(id, performance.now())}>
       <strong>{label}</strong>
-      <span>{detail}</span>
+      <span>{blockedChoice(s,id) ? 'Thiếu nguyên liệu' : detail}</span>
     </button>)}
   </section>
 }
@@ -251,9 +252,9 @@ function OrderSettled() {
         : <div><dt>Tiền bán</dt><dd>{money(line.sale)}</dd></div>}
       {line.repaid > 0 && <div><dt>Thu nợ cũ</dt><dd>{money(line.repaid)}</dd></div>}
       {line.tip > 0 && <div><dt>Tiền boa</dt><dd>{money(line.tip)}</dd></div>}
-      <div><dt>Nguyên liệu</dt><dd>{money(-line.cost)}</dd></div>
+      <div><dt>Nguyên liệu</dt><dd>Đã mua</dd></div>
       <div className="order-settlement__net" data-negative={line.net < 0}>
-        <dt>Lãi/lỗ món</dt><dd data-testid="order-net">{money(line.net)}</dd>
+        <dt>Thu tại quầy</dt><dd data-testid="order-net">{money(line.net)}</dd>
       </div>
     </dl>
     <button type="button" className="primary" onClick={nextGuest}>

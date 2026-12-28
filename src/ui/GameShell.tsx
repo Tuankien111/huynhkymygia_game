@@ -1,3 +1,4 @@
+import { Market } from './Market'
 import { useEffect, useRef, useState } from 'react'
 import { mountGame } from '../game'
 import { statement } from '../core/accounts'
@@ -16,7 +17,7 @@ function DayHud() {
   // The score stays hidden until the owner has opened every review of the day.
   const revealed = useCooking(state => state.phase === 'summary' && state.opened === state.results.length)
   const score = revealed ? averageStars(reviews.slice(0, results.length)) : 0
-  const { closing } = statement(results, cash)
+  const { closing } = statement(results, cash, useCooking(s => s.orders.length), useCooking(s => s.stock ? 0 : undefined))
 
   return (
     <div className="day-hud">
@@ -90,6 +91,7 @@ function GameStage() {
 }
 
 export function GameShell() {
+  if (useCooking(s => s.shopping)) return <Market />
   return (
     <main className="game-shell">
       <header className="game-header">

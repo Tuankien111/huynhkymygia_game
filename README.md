@@ -20,14 +20,19 @@ The stall backdrop is `src/game/noodle-stall.webp`, an original AI-generated ill
 ## Roadmap
 Foundation → Chinatown kitchen art → cooking → customers → daily accounts → delivery and reviews → open kitchen → troublemakers and debts → inventory → upgrades → polish → release.
 
-## Phase 6 playtest
-Each day brings five of the eight guests, each with a random order. The ticket shows the dish in pictures: ticks mark what the bowl already has, and a crossed ingredient must stay out.
+## Morning market
+Tap a stall to buy portions using the opening balance. A full-price purchase always succeeds. Offers of at least 75% and below full price have a 50% chance per attempt. Lower offers fail. Use **Giỏ hàng** to check recipes or return all purchases from this morning. **Về quán → Mở bán** starts the shift once there is at least one complete recipe. A starter basket of five portions each of mì, eggs and greens costs 60,000₫.
+
+Purchases are saved immediately. Reloading during service returns to the morning after shopping. **Sang ngày mới** carries over the final balance, debts and remaining stock. When cash is below the cheapest full-price bowl and the pantry cannot produce a meal, the basket offers emergency funding after returning today's purchases.
+
+## Kitchen playtest
+The number of guests depends on complete recipes in stock. The eight guests can return on longer days. The ticket shows the dish in pictures: ticks mark what the bowl already has, and a crossed ingredient must stay out.
 1. Tap a noodle tray, lift the noodles inside the starred zone and pour the broth.
 2. Choose one of four shelves. The counter shows three trays at a time, so twelve toppings never crowd the screen.
 3. Tap a tray to add a topping, or tap a filled slot to take it out. A bowl holds six toppings.
 4. Select **Phục vụ**, or pack Chú Tư's delivery and hand it to the driver.
 
-Any combination can be served. Extra toppings are accepted but cost money, and a wrong bowl earns half price. Starting a bowl again charges for the ingredients thrown away. Shelf counters point at missing toppings during the first three days only. **Nấu tự do** in the opening menu cooks without affecting the shop's cash.
+Any combination can be served. Extra toppings use stock, and a wrong bowl earns half price. Starting a bowl again discards the ingredients. If the order cannot be remade, the guest leaves. Shelf counters point at missing toppings during the first three days only. **Nấu tự do** in the opening menu cooks without affecting the shop's cash.
 
 Recipes and shelves live in `src/core/menu.ts`, prices in `src/core/pricing.ts` and order rules in `src/core/orders.ts`. **Sang ngày mới** saves the next opening day and cash locally in the current browser.
 

@@ -51,8 +51,8 @@ function GuestOrders({ lines }: { lines: readonly OrderResult[] }) {
           : <div><dt>Tiền món</dt><dd>{money(line.sale)}</dd></div>}
         {line.repaid > 0 && <div><dt>Thu nợ</dt><dd>{money(line.repaid)}</dd></div>}
         <div><dt>Tiền boa</dt><dd>{money(line.tip)}</dd></div>
-        <div><dt>Nguyên liệu</dt><dd className="daily-report__loss">{money(-line.cost)}</dd></div>
-        <div><dt>Lãi / lỗ</dt><dd>{signedMoney(line.net)}</dd></div>
+        <div><dt>Nguyên liệu</dt><dd className="daily-report__loss">Đã mua</dd></div>
+        <div><dt>Thực thu</dt><dd>{signedMoney(line.net)}</dd></div>
       </dl>
     </div>
   </div>
@@ -110,7 +110,7 @@ export function DailyReport() {
   const closeDay = useCooking(s => s.closeDay)
   const results = useCooking(s => s.results)
   const owed = totalDebt(useCooking(s => s.debts))
-  const report = statement(results, cash)
+  const report = statement(results, cash + useCooking(s => s.spent), results.length, useCooking(s => s.stock ? s.spent : undefined))
   const missed = results.filter(line => line.outcome === 'missed').length
   const profitLabel = report.profit < 0 ? 'Lỗ ròng' : report.profit > 0 ? 'Lãi ròng' : 'Hòa vốn'
   const profitColor = report.profit < 0 ? 'daily-report__loss' : 'daily-report__gain'

@@ -1,6 +1,7 @@
 export const noodles = {
   mi: 'Sợi mì',
   hutieu: 'Hủ tiếu',
+  bun: 'Bún',
 }
 export type Noodle = keyof typeof noodles
 
@@ -34,6 +35,8 @@ export type Shelf = keyof typeof shelves
 export const bowlSlots = 6
 
 export const dishes = [
+  { name: 'Bún thịt bằm', noodle: 'bun', needs: ['mince', 'sprouts', 'shallots'] },
+  { name: 'Bún hải sản', noodle: 'bun', needs: ['shrimp', 'squid', 'chives'] },
   { name: 'Mì trứng', noodle: 'mi', needs: ['egg', 'greens'] },
   { name: 'Mì xá xíu', noodle: 'mi', needs: ['pork', 'greens'] },
   { name: 'Mì đặc biệt', noodle: 'mi', needs: ['pork', 'egg', 'greens'] },

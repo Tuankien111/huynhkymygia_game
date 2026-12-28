@@ -1,0 +1,34 @@
+.market {min-height:100svh;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:6px;padding:6px;color:#602d14}
+.market-map,.market-head {width:min(100%,max(320px,calc((100svh - 80px)*.66667)),620px)}
+.market-map {position:relative;aspect-ratio:2/3;background:url(./market.png) center/cover;border-radius:18px;box-shadow:var(--lift);container-type:inline-size}
+.market-map strong {position:absolute;left:33%;top:10.1%;width:32%;height:3.85%;background:#ffdb90;border-radius:18px;text-align:center;font-size:3.9cqw;font-weight:1000;display:grid;align-items:center}
+.market-map button {position:absolute;width:45%;height:22%;border-radius:14px}
+.market-map button:hover,.market-map button:focus-visible {background:#fff4ae29;box-shadow:inset 0 0 0 3px #fff5a5}
+.market-cat {position:absolute;font-size:9cqw;pointer-events:none;filter:drop-shadow(0 2px 2px #703008);animation:visit .4s ease-out}
+@keyframes visit {from {top:84%;left:46%}}
+@media(prefers-reduced-motion:reduce){.market-cat{animation:none}}
+.market-head,.market-row,.market header {display:flex;align-items:center;justify-content:space-between;gap:8px}
+.market-head {padding:0 10px;font-weight:1000}
+.market-head span,.market-row b {color:#106556}
+.market-shade {position:fixed;inset:0;display:grid;place-items:center;background:#39170a99;padding:10px;z-index:5}
+.market section {width:min(100%,410px);max-height:95dvh;overflow:auto;background:#fff7df;border:3px solid #703309;border-radius:24px;box-shadow:0 6px #8c4327;padding:16px;display:grid;gap:10px;animation:arrive .35s both}
+@keyframes arrive {from{opacity:0}to{opacity:1}}
+.market section button,.market input {font:inherit;font-weight:900;border:2px solid #a96b32;border-radius:14px;min-height:41px;padding:5px 12px;background:#ffedbf}
+.market section button:hover {filter:brightness(.95)}
+.market input {width:55%;background:white;text-align:right}
+.market section button:disabled {opacity:.52}
+.market header button {font-size:22px;line-height:1}
+.market section .deal {background:#137564;color:white;border-color:#094638;box-shadow:0 3px #094638}
+.market-speech {padding:12px;background:#ffe4af;border-radius:16px 16px 16px 0;font-weight:850}
+.market-goods {display:flex;gap:5px}
+.market .market-goods button {flex:1;padding:5px 2px;font-size:14px;background:#fffefa}
+.market .market-goods button[aria-pressed=true] {border-color:#167060;background:#dbf6dc;color:#09584e}
+.market-goods img {height:48px}
+.market-stock {display:flex;gap:5px;flex-wrap:wrap}
+.market-stock span {background:#ffe5ad;border-radius:10px;padding:4px 8px}
+.market h3 {font-size:16px;margin:0}
+.market>small {font-size:clamp(11px,3.3vw,14px)}
+
+.market-speech {display:flex;align-items:center;gap:10px}
+.seller {flex:0 0 56px;height:56px;background:url(./market.png);background-size:410% auto;border:2px solid #a96b32;border-radius:50%}
+.market-map strong {width:34%;font-size:3.65cqw}

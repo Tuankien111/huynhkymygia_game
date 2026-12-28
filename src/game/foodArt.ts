@@ -34,6 +34,7 @@ function outlined(c: Context, d: string, outline: string, outer: number, fill: s
 
 const noodleColors: Record<Noodle, readonly [string, string]> = {
   mi: ['#c96a21', '#ffe080'],
+  bun: ['#ad907b', '#fff9db'],
   hutieu: ['#a98b6c', '#fffdf2'],
 }
 
@@ -63,6 +64,7 @@ function noodleBundle(c: Context, noodle: Noodle) {
 // Each portion fits a 64 x 64 square around the origin.
 const portions: Record<Ingredient, (c: Context) => void> = {
   mi: c => noodleBundle(c, 'mi'),
+  bun: c => noodleBundle(c, 'bun'),
   hutieu: c => noodleBundle(c, 'hutieu'),
   egg(c) {
     c.rotate(-.2)

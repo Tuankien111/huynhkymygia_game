@@ -73,7 +73,7 @@ export function writeReview(
 }
 
 export function archive(today: readonly Review[], history: readonly Review[]) {
-  return [...today, ...history].slice(0, historyLimit)
+  return [...today, ...history].slice(0, Math.max(today.length, historyLimit))
 }
 
 export function averageStars(reviews: readonly Review[]) {
@@ -108,7 +108,7 @@ export function loadReviews(): Review[] {
 
 export function saveReviews(reviews: Review[]) {
   try {
-    globalThis.localStorage.setItem(archiveKey, JSON.stringify(reviews))
+    globalThis.localStorage.setItem(archiveKey, JSON.stringify(reviews.slice(0, historyLimit)))
     return true
   } catch {
     return false

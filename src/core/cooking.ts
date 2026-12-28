@@ -1,3 +1,5 @@
+import { adjust, available, items, marketOrders, odds, plan, price, type Stock } from './market'
+import type { Ingredient } from './menu'
 import { create } from 'zustand'
 import { loadOpening, saveOpening, statement, totalDebt, type Debt } from './accounts'
 import { guestById, isDelivery, type OrderResult } from './customers'
@@ -6,7 +8,7 @@ import { changeOfMind, dayOrders, matches, payment, type Order } from './orders'
 import { bowlCost } from './pricing'
 import { archive, loadReviews, replyLimit, writeReview, type Review } from './reviews'
 import {
-  decideTrouble, isTroublemaker, repayBonus, repayChance,
+  decideTrouble, giftFor, isTroublemaker, repayBonus, repayChance,
   type Attitude, type ChoiceId, type TroubleContext,
 } from './troubles'
 
@@ -52,6 +54,13 @@ const freshVisit: Visit & Bowl = {
 }
 
 type Cooking = Bowl & Visit & {
+  before: Stock
+  shopping: boolean
+  stock?: Stock
+  spent: number
+  buy: (item: Ingredient, qty: number, bid: number) => boolean
+  openShop: () => void
+  undoShopping: () => void
   mode: 'shift' | 'practice'
   phase: 'ordering' | 'cooking' | 'trouble' | 'reaction' | 'summary'
   day: number
@@ -107,12 +116,27 @@ export function troubleContext(s: Cooking): TroubleContext {
   return { order, wish: s.wish, ...payment(order, judge(s)) }
 }
 
+function updateQueue(s: Cooking, stock: Stock) {
+  const next = s.guestIndex + 1
+  const left = { ...stock }
+  for (let index = next; index < s.orders.length; index++) {
+    const order = s.orders[index]
+    if (!available(left,order)) {
+      return [...s.orders.slice(0,index), ...marketOrders(left,s.day,index)]
+    }
+    left[order.noodle]!--
+    for (const key of Object.keys(order.needs) as Topping[]) left[key]! -= order.needs[key]!
+  }
+  return s.orders
+}
+
 // The guest leaves and the visit goes into the books.
 function settle(s: Cooking, outcome: OrderResult['outcome'], terms: Terms): Partial<Cooking> {
   const order = s.orders[s.guestIndex]
   const late = outcome === 'missed'
   const { sale, tip, owed = 0, repaid = 0, extraCost = 0 } = terms
-  const cost = s.wasted + bowlCost(s.noodle, s.added) + extraCost
+  const stock = s.stock && extraCost ? adjust(s.stock, giftFor(order), -1) : s.stock
+  const cost = s.stock ? 0 : s.wasted + bowlCost(s.noodle, s.added) + extraCost
   const result = {
     guestId: order.guestId, dish: order.dish, noodle: s.noodle, added: s.added, choice: s.choice,
     outcome, sale, tip, owed, repaid, cost, net: sale + tip + repaid - cost,
@@ -124,6 +148,8 @@ function settle(s: Cooking, outcome: OrderResult['outcome'], terms: Terms): Part
   const debts = repaid ? [] : s.debts
 
   return {
+    stock,
+    orders: stock ? updateQueue(s, stock) : s.orders,
     ...(late ? fresh : { step: 'served' as const, served: s.served + 1, hint: '' }),
     phase: 'reaction',
     deadline: null,
@@ -152,11 +178,43 @@ function handOver(s: Cooking): Partial<Cooking> {
   return settle(s, outcome, { sale, tip })
 }
 
+export function blockedChoice(s: Cooking, choice: ChoiceId) {
+  const order = s.orders[s.guestIndex]
+  return !!s.stock && ((choice === 'loan-gift' && !s.stock[giftFor(order)]) ||
+    (choice === 'tien-remake' && !available(s.stock,order)))
+}
+
 const opening = loadOpening()
 
 export const useCooking = create<Cooking>()((set, get) => ({
   ...freshShift,
   ...opening,
+  before: opening.before ?? opening.stock ?? {},
+  stock: opening.stock ?? {},
+  spent: opening.spent ?? 0,
+  shopping: true,
+  buy: (item, qty, bid) => {
+    const s = get()
+    if (!s.shopping || !s.stock || !items.includes(item) || !Number.isSafeInteger(qty) || qty < 1 ||
+      qty + (s.stock[item] ?? 0) > 999 || !Number.isSafeInteger(bid) || bid > s.cash || bid < 1 ||
+      bid > qty * price(item) || Math.random() >= odds(qty * price(item), bid)) return false
+    const stock = adjust(s.stock, item, qty)
+    set({ stock, cash: s.cash - bid, spent: s.spent + bid })
+    saveOpening(s.day, s.cash - bid, s.debts, stock, s.spent + bid, s.before)
+    return true
+  },
+  undoShopping: () => {
+    const s = get()
+    if (!s.shopping || !s.stock || (!s.spent && (s.cash >= 12000 || plan(s.stock).menu.length))) return
+    const cash = s.spent ? s.cash + s.spent : s.cash + 100000
+    set({ cash, spent: 0, stock: s.before })
+    saveOpening(s.day, cash, s.debts, s.before, 0)
+  },
+  openShop: () => set(s => {
+    if (!s.shopping || !s.stock) return s
+    const orders = marketOrders(s.stock,s.day)
+    return orders.length ? { shopping: false, orders } : s
+  }),
   orders: dayOrders(opening.day),
   reviews: loadReviews(),
   archiveAvailable: true,
@@ -174,9 +232,9 @@ export const useCooking = create<Cooking>()((set, get) => ({
     if (s.mode !== 'shift' || s.phase !== 'summary') return
 
     const day = s.day + 1
-    const cash = statement(s.results, s.cash).closing
-    set({ ...freshShift, day, cash, orders: dayOrders(day) })
-    if (get().day === day) saveOpening(day, cash, get().debts)
+    const cash = statement(s.results, s.cash + s.spent, s.orders.length, s.stock ? s.spent : undefined).closing
+    set({ ...freshShift, before: s.stock ?? {}, shopping: !!s.stock, spent: 0, day, cash, orders: dayOrders(day) })
+    if (get().day === day) saveOpening(day, cash, get().debts, s.stock, s.stock ? 0 : undefined)
   },
   startShift: () => set(s => s.mode === 'practice' ? freshShift : s),
   practice: () => set(s => {
@@ -194,13 +252,16 @@ export const useCooking = create<Cooking>()((set, get) => ({
   restart: () => set(s => {
     if (s.mode === 'practice') return fresh
     if (s.phase !== 'cooking') return s
+    if (s.stock && !available(s.stock,s.orders[s.guestIndex])) return miss(s)
     return { ...fresh, wasted: s.wasted + bowlCost(s.noodle, s.added) }
   }),
   choose: (noodle, now) => set(s => {
     if (s.step !== 'menu' || s.phase === 'trouble' || s.phase === 'reaction' || s.phase === 'summary') return s
     if (s.deadline !== null && now >= s.deadline) return miss(s)
 
-    const bowl = { ...fresh, noodle, step: 'boiling' as const, startedAt: now }
+    const limited = s.mode === 'shift' && s.stock
+    if (limited && (s.shopping || !limited[noodle])) return s
+    const bowl = { ...fresh, stock: limited ? adjust(limited, noodle, -1) : s.stock, noodle, step: 'boiling' as const, startedAt: now }
     if (s.mode === 'practice' || s.phase === 'cooking') return bowl
     const { patienceMs } = guestById(s.orders[s.guestIndex].guestId)
     return { ...bowl, phase: 'cooking', deadline: now + patienceMs }
@@ -208,6 +269,7 @@ export const useCooking = create<Cooking>()((set, get) => ({
   decide: (choice, now) => set(s => {
     const { guestId } = s.orders[s.guestIndex]
     if (s.phase !== 'trouble' || !isTroublemaker(guestId) || !choice.startsWith(guestId + '-')) return s
+    if (blockedChoice(s, choice)) return s
     const decision = decideTrouble(choice, troubleContext(s), Math.random)
     const { attitude, line } = decision
     const visit = { choice, attitude }
@@ -267,8 +329,10 @@ export const useCooking = create<Cooking>()((set, get) => ({
     if (s.step === 'pouring' && elapsed >= pourDuration) {
       const order = s.orders[s.guestIndex]
       if (s.mode === 'practice' || !order.trouble || s.troubled || order.guestId !== 'na') return { step: 'garnish' }
+      const wish = changeOfMind(order)
+      if (s.stock && (!available(s.stock,wish,false) || wish.noodle !== s.noodle)) return { step: 'garnish' }
       return {
-        step: 'garnish', phase: 'trouble', troubled: true, wish: changeOfMind(order),
+        step: 'garnish', phase: 'trouble', troubled: true, wish,
         deadline: null, pausedMs: s.deadline! - now,
       }
     }
@@ -278,12 +342,14 @@ export const useCooking = create<Cooking>()((set, get) => ({
   add: item => set(s => {
     if (s.step !== 'garnish' || s.phase === 'trouble') return s
     if (s.added.length >= bowlSlots) return { hint: 'Tô đầy rồi! Bớt một món trước nhé.' }
-    return { added: [...s.added, item], hint: `Đã thêm ${toppings[item].toLowerCase()}.` }
+    const limited = s.mode === 'shift' && s.stock
+    if (limited && !limited[item]) return s
+    return { stock: limited ? adjust(limited,item,-1) : s.stock, added: [...s.added, item], hint: `Đã thêm ${toppings[item].toLowerCase()}.` }
   }),
   remove: index => set(s => {
     const item = s.added[index]
     if (s.step !== 'garnish' || s.phase === 'trouble' || !item) return s
-    return { added: s.added.filter((_, i) => i !== index), hint: `Đã bớt ${toppings[item].toLowerCase()}.` }
+    return { stock: s.mode === 'shift' && s.stock ? adjust(s.stock,item,1) : s.stock, added: s.added.filter((_, i) => i !== index), hint: `Đã bớt ${toppings[item].toLowerCase()}.` }
   }),
   pack: (item, now) => set(s => {
     if (s.step !== 'packing') return s
