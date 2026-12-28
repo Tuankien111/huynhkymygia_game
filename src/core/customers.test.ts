@@ -38,6 +38,10 @@ describe('customer shift', () => {
     const readyAt = finishGarnish(100)
     expect(get()).toMatchObject({ step: 'garnish', deadline, perfect: true })
 
+    get().startShift()
+    get().practice()
+    expect(get()).toMatchObject({ mode: 'shift', step: 'garnish', deadline, perfect: true })
+
     get().menu()
     get().choose('pork', readyAt)
     get().tick(readyAt)
@@ -88,6 +92,10 @@ describe('customer shift', () => {
 
     get().nextGuest()
     expect(get()).toMatchObject({ phase: 'ordering', step: 'menu', guestIndex: 1, served: 1 })
+    get().startShift()
+    get().practice()
+    expect(get()).toMatchObject({ mode: 'shift', phase: 'ordering', guestIndex: 1, results: ['perfect'], served: 1 })
+
     get().choose('pork', 10_000)
     get().act(finishGarnish(10_000, blanch.ready))
     get().nextGuest()
@@ -99,15 +107,10 @@ describe('customer shift', () => {
     get().nextGuest()
     expect(get()).toMatchObject({ phase: 'summary', results: ['perfect', 'served', 'missed'], served: 2 })
 
-    get().practice()
-    expect(get()).toMatchObject({ mode: 'practice', deadline: null, results: [], served: 0 })
-    get().choose('pork', 100_000)
-    get().act(finishGarnish(100_000))
-    expect(get()).toMatchObject({ mode: 'practice', step: 'served', results: [], served: 1 })
-
     get().startShift()
+    get().practice()
     expect(get()).toMatchObject({
-      mode: 'shift', phase: 'ordering', step: 'menu', guestIndex: 0, deadline: null, results: [], served: 0,
+      mode: 'shift', phase: 'summary', results: ['perfect', 'served', 'missed'], served: 2,
     })
   })
 })
