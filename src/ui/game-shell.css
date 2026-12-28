@@ -1,118 +1,297 @@
 :root {
-  color: #fff1d3;
-  background: #251714;
+  color: #ffe7b4;
+  background: #102529;
   font-family: system-ui, sans-serif;
-  font-synthesis: none;
+  --serif: Georgia, 'Times New Roman', serif;
+  --jade: #1e574c;
+  --gold: #dba462;
 }
-
+* { box-sizing: border-box }
 body {
-  min-block-size: 100vh;
-  background: radial-gradient(ellipse at 50% 0%, #672923 0%, #3d211c 38%, #251714 78%);
+  min-height: 100svh;
+  margin: 0;
+  background:
+    radial-gradient(ellipse at 20% 25%, #365e5882, transparent 53%),
+    radial-gradient(ellipse at 85% 80%, #904a2426, transparent 40%),
+    linear-gradient(150deg, #142e32, #102429 62%, #0b1c20);
 }
-
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: .32;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='36'%3E%3Cg stroke='%2382ad96' stroke-opacity='.24' fill='none'%3E%3Cpath d='M0 0Q18 0 36 18Q54 0 72 0M0 36Q18 18 36 18Q54 18 72 36M0 8Q11 8 22 18Q11 21 0 28M72 8Q61 8 50 18Q61 21 72 28'/%3E%3C/g%3E%3C/svg%3E");
+  mask-image: linear-gradient(90deg, black, transparent 42%, transparent 58%, black);
+}
+button {
+  color: inherit;
+  font: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+button:disabled { cursor: default }
+button:focus-visible { outline: 3px solid #e67c27; outline-offset: 2px }
+button:active:not(:disabled) { translate: 0 2px }
+h1,h2,p { margin: 0 }
+h1,h2,strong { font-family: var(--serif) }
 .game-shell {
-  box-sizing: border-box;
-  inline-size: min(100%, 30rem);
-  margin-inline: auto;
-  padding: clamp(0.75rem, 3vw, 1.25rem);
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--stage) minmax(0, 24rem);
+  grid-template-rows: auto auto;
+  --stage: min(45vw, (100svh - 8rem) * 2 / 3, 30rem);
+  width: min(94%, calc(var(--stage) + 27rem));
+  min-height: 100svh;
+  margin: auto;
+  gap: 1.25rem clamp(1.25rem, 3vw, 3rem);
+  align-items: center;
+  align-content: center;
+  justify-content: center;
+  padding-block: 1rem;
 }
-
 .game-header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  min-block-size: 4rem;
-  margin-block-end: 0.75rem;
-  padding-inline: 0.125rem;
+  gap: .85rem;
+  grid-column: 1 / -1;
+  border-bottom: 1px solid #d6af7070;
+  padding-bottom: .85rem;
 }
-
-.game-header h1 {
-  margin: 0;
-  color: #fff1d3;
-  font-family: Georgia, 'Times New Roman', serif;
-  font-size: clamp(1.5rem, 6.4vw, 2rem);
-  line-height: 1.15;
-  text-wrap: balance;
-}
-
+.seal { width: 3.25rem; flex: none }
+h1 { font-size: clamp(1.6rem, 3.5vw, 2.25rem); text-shadow: 0 2px 2px #0006; line-height: 1.1 }
+.day-hud, .day-hud span { display: flex; align-items: center; gap: .3rem }
 .day-hud {
-  display: grid;
-  flex: none;
-  justify-items: center;
-  gap: 0.125rem;
-  min-inline-size: 3.75rem;
-  padding: 0.375rem 0.5rem;
-  border: 1px solid #d5a461;
-  border-radius: 0.625rem;
-  background: #451c1a;
-  box-shadow: inset 0 0 0 2px #451c1a, inset 0 0 0 3px #865039;
-  line-height: 1;
+  margin-left: auto;
+  font-weight: 650;
+  font-size: .94rem;
+  color: #ffdea1;
+  white-space: nowrap;
+  gap: .9rem;
 }
-
-.day-hud__label {
-  color: #f1c887;
-  font-size: 0.6875rem;
-  font-weight: 700;
-  line-height: 1.35;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.day-hud__value {
-  font-size: 1.375rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
+.day-hud span + span { border-left: 1px solid #dcb57870; padding-left: .9rem }
+.day-hud svg { width: 1.45rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round }
 .game-stage {
-  box-sizing: border-box;
   position: relative;
-  inline-size: min(100%, max(12rem, (100svh - 7.5rem) * 2 / 3));
-  margin-inline: auto;
+  width: var(--stage);
   aspect-ratio: 2 / 3;
+  border-radius: 1.1rem;
+  border: 1px solid #eabb79;
+  background: #182d33;
   overflow: hidden;
-  border: 1px solid #d5a461;
-  border-radius: 0.875rem;
-  background: #201710;
-  box-shadow: 0 0 0 3px #512a21, 0 1rem 2.5rem #120b08a6;
+  justify-self: center;
+  box-shadow: 0 0 0 4px #633c2e, 0 0 0 5px #bb884b, 0 .9rem 2rem #040e1190;
 }
-
-.game-stage__host {
+.game-stage__host { position: absolute; inset: 0; overflow: hidden }
+.game-stage canvas { display: block }
+.station {
   position: absolute;
-  inset: 0;
-  overflow: hidden;
+  top: 50%;
+  width: 33%;
+  height: 21%;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
 }
-
-.game-stage__host canvas {
-  display: block;
+.pot { left: 10% }
+.dish { left: 44%; top: 53% }
+.station svg {
+  width: 24%;
+  min-width: 22px;
+  color: #fff1c7;
+  background: #b43622;
+  border: 2px solid #ffdf8c;
+  border-radius: 50%;
+  box-shadow: 0 2px 8px #5f240e80;
 }
-
-@media (min-width: 36rem) {
+@media (prefers-reduced-motion: no-preference) {
+  .station svg { animation: bob .85s ease-in-out infinite alternate }
+  @keyframes bob { to { transform: translateY(5px) } }
+  .recipe, .primary { transition: background .15s, box-shadow .15s }
+}
+.cookbook {
+  --pad: clamp(1.2rem, 2vw, 1.7rem);
+  color: #4a2b20;
+  position: relative;
+  width: 100%;
+  text-align: center;
+  padding: var(--pad);
+  border-radius: 1.1rem;
+  background: radial-gradient(ellipse at 50% 15%, #fff5d5, #f3d8a4);
+  box-shadow: inset 0 0 0 2px #e8b86f, inset 0 0 0 6px #fbdfa8, inset 0 0 0 7px #bb804c,
+    0 0 0 4px #663427, 0 .9rem 2rem #07131780;
+}
+.section-label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: #97402a;
+  font-weight: 750;
+  letter-spacing: .16em;
+  font-size: .75rem;
+  text-transform: uppercase;
+  margin: .3rem 0 .5rem;
+}
+.section-label::before,.section-label::after {
+  content: '';
+  background: #b8794466;
+  width: 2.5rem;
+  height: 1px;
+}
+h2 { font-size: clamp(1.55rem, 2.55vw, 1.9rem); color: #61291d; line-height: 1.15 }
+.recipes { display: grid; gap: 12px; margin-top: 1.35rem }
+.recipe, .toppings button {
+  border: 1px solid #c5935f;
+  background: #fff4d9;
+  border-radius: .75rem;
+  box-shadow: 0 3px 0 #c9965a;
+}
+.recipe {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  padding: 9px 12px;
+}
+.recipe strong { display: block; font-size: 1.23rem; color: #632f20 }
+.recipe small { display: block; font-size: .77rem; margin-top: 4px; color: #764b33 }
+.recipe .arrow { font: bold 1.65rem var(--serif); color: #a6492d; margin-left: auto }
+.bowl { display: block; width: 8rem; margin: auto }
+.recipe .bowl { width: 30%; margin: 0; flex: none }
+.cooking,.result { display: flex; flex-direction: column; min-height: 24rem; gap: 1rem; justify-content: center }
+.cook-heading,.steps,.scale,.toppings { display: flex; justify-content: space-between; align-items: center }
+.restart { text-decoration: underline; text-underline-offset: .22rem; font-size: .85rem; color: #733b26; padding-block: .5rem }
+.steps { list-style: none; padding: 0; margin: 0; gap: .3rem; color: #866543; font-size: .77rem; font-weight: 650 }
+.steps li { display: flex; align-items: center; gap: .25rem }
+.steps span {
+  display: grid;
+  place-items: center;
+  width: 1.35rem;
+  aspect-ratio: 1;
+  border: 1px solid;
+  border-radius: 50%;
+}
+.steps .reached { color: var(--jade) }
+.reached span { background: var(--jade); color: #fff3cd; border: 0 }
+.instruction { display: flex; flex-direction: column; justify-content: center; flex: 1; gap: .65rem }
+.instruction .bowl { margin: 0 auto; width: 7rem }
+.cookbook p { font-size: .95rem; line-height: 1.45 }
+.cookbook b { color: #98321c }
+.primary {
+  width: 100%;
+  border: 1px solid #752818;
+  border-radius: .7rem;
+  background: #a73722;
+  box-shadow: inset 0 1px 0 #eb8155, 0 3px 0 #702812;
+  color: #fff3d1;
+  font-weight: 750;
+  font-size: 1.05rem;
+  min-height: 48px;
+}
+.primary:disabled { background: #816c52; border-color: #73583c; box-shadow: none; color: #fff6dd }
+.toppings { gap: .5rem }
+.toppings button { flex: 1; padding: .5rem 0; font-size: .8rem; font-weight: 650 }
+.toppings button:disabled { color: #184937; background: #d4e3ab; border-color: #577648; box-shadow: none }
+.garnish { width: 3.2rem; display: block; margin: auto }
+.meter {
+  position: relative;
+  height: 22px;
+  margin-top: 1.3rem;
+  background: #c98c53;
+  border-radius: 8px;
+  box-shadow: inset 0 2px 4px #7e441e66, 0 0 0 2px #8b5234;
+}
+.ready-zone,.sweet-spot,.needle { position: absolute; inset: 0 }
+.ready-zone { background: #78a35e; border-radius: 0 8px 8px 0 }
+.sweet-spot { background: #12644f; color: #fff2a1; line-height: 22px }
+.needle { right: auto; top: -5px; bottom: -5px; width: 4px; margin-left: -2px; border-radius: 3px; background: #fff8d9; box-shadow: 0 0 0 2px #5a2717 }
+.scale { margin-top: .55rem; font-size: .75rem; font-weight: 600 }
+@media (hover:hover) {
+  .recipe:hover, .toppings button:hover:not(:disabled) { background: #ffe5a2; border-color: #9c522a }
+  .primary:hover:not(:disabled) { background: #be4526 }
+}
+@media (max-width: 46rem), (max-height: 36rem) {
+  .cookbook { --pad: 1.05rem }
+  .recipe strong { font-size: 1.06rem }
+  .recipe { padding: 6px; gap: 6px }
+  .recipe small { font-size: .7rem }
+  .steps { font-size: .71rem }
+  .steps span { width: 1.1rem }
+  .cooking,.result { min-height: 19rem; gap: .55rem }
+  .instruction .bowl { width: 5.5rem }
+  .cookbook p { font-size: .83rem }
+  .garnish { width: 2.6rem }
+}
+@media (max-width: 42rem) and (orientation: portrait), (max-width: 29rem) {
   .game-shell {
-    inline-size: clamp(22rem, calc((100svh - 8rem) * 2 / 3 + 2.5rem), 30rem);
+    --panel: clamp(12.25rem, 26svh, 14rem);
+    --stage: min(92vw, (100svh - var(--panel) - 7rem) * 2 / 3);
+    width: min(94%, 28rem);
+    grid-template-columns: 100%;
+    grid-template-rows: 2.5rem auto var(--panel);
+    padding-block: .8rem;
+    gap: 1rem;
   }
+  .game-header { gap: 6px; padding: 0; border: 0 }
+  .seal { width: 2.2rem }
+  h1 { font-size: clamp(1.2rem, 5.6vw, 1.6rem) }
+  .day-hud { font-size: .8rem; gap: .45rem }
+  .day-hud span + span { padding-left: .45rem }
+  .day-hud svg { width: 1.1rem }
+  .cookbook { height: 100%; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: .35rem; --pad: .9rem }
+  .section-label,.arrow,.recipe small,.instruction .bowl,.result .bowl { display: none }
+  .recipes { grid-template-columns: repeat(3, 1fr); margin-top: .45rem; gap: 6px }
+  .recipe { display: grid; justify-items: center; text-align: center; padding: 6px 1px; gap: .25rem }
+  .recipe .bowl { width: min(100%, 10svh); margin: auto }
+  .recipe strong { font-size: clamp(.88rem, 3.8vw, 1.07rem); line-height: 1.2 }
+  h2 { font-size: 1.35rem }
+  .primary { font-size: .94rem; min-height: 40px }
+  .restart { padding-block: .2rem }
+  .result { gap: .8rem }
+  .result .section-label { display: flex; margin: 0 }
+  .toppings button { padding: 3px 0; display: flex; align-items: center; justify-content: center; height: 40px; font-size: .74rem }
+  .garnish { margin: 0; width: 1.7rem }
+  .instruction { gap: .3rem }
+  .meter { margin-top: .55rem; height: 16px }
+  .sweet-spot { line-height: 16px }
+  .scale { margin-top: .32rem; font-size: .69rem }
 }
-
-@media (orientation: landscape) and (min-width: 30rem) and (max-height: 38rem) {
+@media (max-width: 22rem) {
+  .seal { display: none }
+  .garnish { width: 1.4rem }
+  .toppings { gap: 4px }
+}
+@media (orientation: landscape) and (min-width: 29.01rem) and (max-height: 36rem) {
   .game-shell {
-    display: grid;
-    grid-template-columns: minmax(0, 17rem) calc((100svh - 2rem) * 2 / 3);
-    justify-content: center;
-    align-items: center;
-    gap: 1.5rem;
-    inline-size: 100%;
-    padding: 1rem;
+    --stage: min(40vw, (100svh - 2rem) * 2 / 3);
+    grid-template-columns: var(--stage) minmax(0, 22rem);
+    grid-template-rows: 2.3rem auto;
+    padding-block: .65rem;
+    gap: .55rem 1.25rem;
+    width: 94%;
   }
-
-  .game-header {
-    flex-direction: column;
-    justify-content: center;
-    margin: 0;
-    text-align: center;
-  }
-
-  .game-stage {
-    inline-size: 100%;
-  }
+  .game-stage { grid-column: 1; grid-row: 1/3 }
+  .game-header { grid-column: 2; padding: 0; gap: .4rem; border: none }
+  h1 { font-size: 1.14rem }
+  .day-hud { gap: .4rem; font-size: .76rem }
+  .day-hud span + span { padding-left: .4rem }
+  .seal, .day-hud svg, .section-label, .instruction .bowl { display: none }
+  .cookbook { --pad: .9rem; min-height: 0 }
+  h2 { font-size: 1.28rem }
+  .result .bowl { width: 4rem }
+  .recipes { margin-top: .55rem; gap: .48rem }
+  .recipe .bowl { width: min(20%, 16svh) }
+  .recipe { padding: 2px 8px; gap: .5rem }
+  .recipe small { margin-top: 1px }
+  .restart { padding-block: .15rem }
+  .primary { min-height: 40px }
+  .instruction { min-height: 5.4rem; gap: 6px }
+  .toppings button { padding: 2px 0 }
+  .garnish { width: 2rem }
+  .meter { margin-top: .65rem }
 }
