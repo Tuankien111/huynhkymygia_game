@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { statement } from '../core/accounts'
+import { statement, totalDebt } from '../core/accounts'
 import { useCooking } from '../core/cooking'
 import { guestById, type OrderResult } from '../core/customers'
 import { money } from '../core/pricing'
@@ -46,7 +46,10 @@ function GuestOrders({ lines }: { lines: readonly OrderResult[] }) {
         </span>
       </div>
       <dl className="daily-report__order-totals">
-        <div><dt>Tiền món</dt><dd>{money(line.sale)}</dd></div>
+        {line.owed > 0
+          ? <div><dt>Ghi nợ</dt><dd>{money(line.owed)}</dd></div>
+          : <div><dt>Tiền món</dt><dd>{money(line.sale)}</dd></div>}
+        {line.repaid > 0 && <div><dt>Thu nợ</dt><dd>{money(line.repaid)}</dd></div>}
         <div><dt>Tiền boa</dt><dd>{money(line.tip)}</dd></div>
         <div><dt>Nguyên liệu</dt><dd className="daily-report__loss">{money(-line.cost)}</dd></div>
         <div><dt>Lãi / lỗ</dt><dd>{signedMoney(line.net)}</dd></div>
@@ -106,6 +109,7 @@ export function DailyReport() {
   const cash = useCooking(s => s.cash)
   const closeDay = useCooking(s => s.closeDay)
   const results = useCooking(s => s.results)
+  const owed = totalDebt(useCooking(s => s.debts))
   const report = statement(results, cash)
   const missed = results.filter(line => line.outcome === 'missed').length
   const profitLabel = report.profit < 0 ? 'Lỗ ròng' : report.profit > 0 ? 'Lãi ròng' : 'Hòa vốn'
@@ -141,6 +145,8 @@ export function DailyReport() {
       <div><dt>Tiền boa</dt><dd className="daily-report__gain">{signedMoney(report.tips)}</dd></div>
       <div><dt>Nguyên liệu</dt><dd className="daily-report__loss">{signedMoney(-report.ingredients)}</dd></div>
       <div><dt>Phí cố định</dt><dd className="daily-report__loss">{signedMoney(-report.overhead)}</dd></div>
+      {report.repaid > 0 && <div><dt>Thu nợ cũ</dt><dd className="daily-report__gain">{signedMoney(report.repaid)}</dd></div>}
+      {owed > 0 && <div className="daily-report__debt"><dt>Tèo còn nợ</dt><dd data-testid="debt">{money(owed)}</dd></div>}
     </dl>}
 
     <footer className="daily-report__footer">

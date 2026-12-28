@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useCooking } from '../core/cooking'
 import { guestById, isDelivery } from '../core/customers'
@@ -71,11 +71,10 @@ function ReviewThread({ review, compose }: { review: Review; compose: boolean })
   </article>
 }
 
-function ReviewDialog({ id, close }: { id?: number; close: () => void }) {
+type BookDialogProps = { title: string; note: string; close: () => void; children: ReactNode }
+
+export function BookDialog({ title, note, close, children }: BookDialogProps) {
   const dialog = useRef<HTMLDialogElement>(null)
-  const reviews = useCooking(s => s.reviews)
-  const available = useCooking(s => s.archiveAvailable)
-  const displayed = id ? reviews.filter(r => r.id === id) : reviews
 
   useEffect(() => {
     const node = dialog.current!
@@ -83,18 +82,27 @@ function ReviewDialog({ id, close }: { id?: number; close: () => void }) {
     return () => node.close()
   }, [])
 
-  return createPortal(<dialog className="review-book" ref={dialog} onClose={close} aria-label="Sổ đánh giá">
+  return createPortal(<dialog className="review-book" ref={dialog} onClose={close} aria-label={title}>
     <header>
       <div>
-        <h2>Sổ đánh giá</h2>
-        <small>{available ? 'Chỉ lưu trên trình duyệt này' : 'Không thể lưu, chỉ giữ trong phiên này'}</small>
+        <h2>{title}</h2>
+        <small>{note}</small>
       </div>
       <button type="button" aria-label="Đóng sổ" onClick={() => dialog.current?.close()}>×</button>
     </header>
-    <div className="review-scroll">
-      {displayed.map(review => <ReviewThread key={review.id} review={review} compose={!!id} />)}
-    </div>
+    <div className="review-scroll">{children}</div>
   </dialog>, document.body)
+}
+
+function ReviewDialog({ id, close }: { id?: number; close: () => void }) {
+  const reviews = useCooking(s => s.reviews)
+  const available = useCooking(s => s.archiveAvailable)
+  const displayed = id ? reviews.filter(r => r.id === id) : reviews
+
+  return <BookDialog title="Sổ đánh giá" close={close}
+    note={available ? 'Chỉ lưu trên trình duyệt này' : 'Không thể lưu, chỉ giữ trong phiên này'}>
+    {displayed.map(review => <ReviewThread key={review.id} review={review} compose={!!id} />)}
+  </BookDialog>
 }
 
 export function ReviewButton({ review }: { review?: Review }) {

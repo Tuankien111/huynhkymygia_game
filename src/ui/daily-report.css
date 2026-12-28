@@ -152,6 +152,8 @@
   border: 1px solid #c1925f70;
 }
 
+.daily-report__ledger > .daily-report__debt { background: #fff0b8 }
+
 .daily-report__guest-orders {
   align-content: start;
   gap: .55rem;
@@ -196,6 +198,8 @@
   padding-top: .36rem;
   border-top: 1px dashed var(--report-rule);
 }
+
+.daily-report__order-totals:has(> :nth-child(5)) { grid-template-columns: repeat(3, minmax(0, 1fr)) }
 
 .daily-report__reviews {
   display: grid;

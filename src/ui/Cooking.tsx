@@ -1,14 +1,17 @@
 import { useEffect, useState } from 'react'
-import { blanch, hintDays, pourDuration, useCooking } from '../core/cooking'
+import { blanch, hintDays, pourDuration, troubleContext, useCooking } from '../core/cooking'
 import { isDelivery, type Outcome } from '../core/customers'
 import { bowlSlots, noodles, shelves, toppings, type Noodle, type Shelf } from '../core/menu'
 import { countOf } from '../core/orders'
 import { money } from '../core/pricing'
+import { describeTrouble, isTroublemaker } from '../core/troubles'
+import { DebtButton } from './DebtBook'
 import { ReviewButton } from './ReviewBook'
 import { DailyReport } from './DailyReport'
 import { Bowl, FoodIcon } from './FoodArt'
 import './delivery.css'
 import './kitchen.css'
+import './trouble.css'
 
 const act = () => useCooking.getState().act(performance.now())
 const noodleKeys = Object.keys(noodles) as Noodle[]
@@ -32,7 +35,7 @@ export function Station() {
       </button>)}
     </div>
   }
-  if (step === 'garnish') return <div className="trays">
+  if (step === 'garnish' && phase !== 'trouble') return <div className="trays">
     {shelves[shelf].items.map(item => {
       const count = countOf(added, item)
       return <button key={item} type="button" data-item={item}
@@ -86,7 +89,7 @@ function OrderChannel({ delivery }: { delivery: boolean }) {
 }
 
 function NoodlePicker({ delivery }: { delivery: boolean }) {
-  const { mode, phase, guestIndex, practice, startShift, reviews } = useCooking()
+  const { mode, phase, guestIndex, practice, startShift, reviews, debts, hint } = useCooking()
   const inShift = mode === 'shift'
   const canSwitch = !inShift || (phase === 'ordering' && guestIndex === 0)
   return <section className="cookbook service-menu">
@@ -94,12 +97,13 @@ function NoodlePicker({ delivery }: { delivery: boolean }) {
       <h2>Chọn sợi</h2>
       {inShift && <OrderChannel delivery={delivery} />}
     </div>
-    <p>Chạm một khay trên quầy để trụng.</p>
+    <p role="status">{hint || 'Chạm một khay trên quầy để trụng.'}</p>
     {canSwitch && <div className="practice-option">
       <button type="button" className="restart service-switch" onClick={inShift ? practice : startShift}>
         {inShift ? 'Nấu tự do' : 'Vào ca phục vụ'}
       </button>
       {inShift && reviews.length > 0 && <ReviewButton />}
+      {inShift && debts.length > 0 && <DebtButton />}
       <p>Nấu thử không ảnh hưởng tiền quán.</p>
     </div>}
   </section>
@@ -216,6 +220,22 @@ function Packing({ packed, pack, restart }: {
   </section>
 }
 
+// The clock stands still here, so the owner can read before choosing.
+function TroubleChoices() {
+  const s = useCooking()
+  const { guestId } = s.orders[s.guestIndex]
+  if (!isTroublemaker(guestId)) return null
+  const { title, choices } = describeTrouble(guestId, troubleContext(s))
+  return <section className="cookbook trouble" aria-labelledby="trouble-title">
+    <h2 id="trouble-title">{title}</h2>
+    {choices.map(({ id, label, detail }) => <button type="button" key={id} data-choice={id}
+      onClick={() => s.decide(id, performance.now())}>
+      <strong>{label}</strong>
+      <span>{detail}</span>
+    </button>)}
+  </section>
+}
+
 function OrderSettled() {
   const { results, guestIndex, orders, nextGuest } = useCooking()
   const line = results[results.length - 1]
@@ -226,7 +246,10 @@ function OrderSettled() {
       <p>{line.dish}</p>
     </div>
     <dl className="order-settlement">
-      <div><dt>Tiền bán</dt><dd>{money(line.sale)}</dd></div>
+      {line.owed > 0
+        ? <div><dt>Ghi sổ nợ</dt><dd>{money(line.owed)}</dd></div>
+        : <div><dt>Tiền bán</dt><dd>{money(line.sale)}</dd></div>}
+      {line.repaid > 0 && <div><dt>Thu nợ cũ</dt><dd>{money(line.repaid)}</dd></div>}
       {line.tip > 0 && <div><dt>Tiền boa</dt><dd>{money(line.tip)}</dd></div>}
       <div><dt>Nguyên liệu</dt><dd>{money(-line.cost)}</dd></div>
       <div className="order-settlement__net" data-negative={line.net < 0}>
@@ -269,6 +292,7 @@ export function Cooking() {
   }, [mode, phase, deadline])
 
   if (inShift && phase === 'summary') return <DailyReport />
+  if (inShift && phase === 'trouble') return <TroubleChoices />
   if (inShift && phase === 'reaction') return <OrderSettled />
   if (step === 'menu') return <NoodlePicker delivery={delivery} />
   if (step === 'garnish') return <Garnish delivery={delivery} />

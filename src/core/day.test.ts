@@ -50,8 +50,8 @@ describe('closing the day', () => {
     expect(game().orders).toHaveLength(5)
     expect(game().reviews).toHaveLength(5)
     expect(setItem).toHaveBeenCalledTimes(1)
-    expect(JSON.parse(setItem.mock.calls[0][1])).toEqual({ version: 1, day: 2, cash: 35_000 })
-    expect(loadOpening()).toEqual({ day: 2, cash: 35_000 })
+    expect(JSON.parse(setItem.mock.calls[0][1])).toEqual({ version: 1, day: 2, cash: 35_000, debts: [] })
+    expect(loadOpening()).toEqual({ day: 2, cash: 35_000, debts: [] })
   })
 
   it('keeps negative balances and continues when storage writes are blocked', () => {
@@ -76,9 +76,9 @@ describe('closing the day', () => {
 
 describe('opening checkpoint', () => {
   it('defaults when storage is absent or cannot be read', () => {
-    expect(loadOpening()).toEqual({ day: 1, cash: startingCash })
+    expect(loadOpening()).toEqual({ day: 1, cash: startingCash, debts: [] })
     vi.stubGlobal('localStorage', { getItem: () => { throw new Error('Storage blocked') } })
-    expect(loadOpening()).toEqual({ day: 1, cash: startingCash })
+    expect(loadOpening()).toEqual({ day: 1, cash: startingCash, debts: [] })
   })
 
   it.each([
@@ -91,11 +91,20 @@ describe('opening checkpoint', () => {
     '{"version":1,"day":2,"cash":1e309}',
   ])('defaults for an invalid checkpoint %s', raw => {
     vi.stubGlobal('localStorage', { getItem: () => raw })
-    expect(loadOpening()).toEqual({ day: 1, cash: startingCash })
+    expect(loadOpening()).toEqual({ day: 1, cash: startingCash, debts: [] })
   })
 
   it('restores a valid negative balance', () => {
     vi.stubGlobal('localStorage', { getItem: () => '{"version":1,"day":3,"cash":-46000}' })
-    expect(loadOpening()).toEqual({ day: 3, cash: -46_000 })
+    expect(loadOpening()).toEqual({ day: 3, cash: -46_000, debts: [] })
+  })
+
+  it('keeps the shop when the debt book is damaged', () => {
+    let debts: unknown = [{ day: 2, dish: 'Mì trứng', amount: 30_000 }]
+    vi.stubGlobal('localStorage', { getItem: () => JSON.stringify({ version: 1, day: 3, cash: 5_000, debts }) })
+    expect(loadOpening()).toEqual({ day: 3, cash: 5_000, debts })
+    for (debts of ['x', [null], [{ day: 2, dish: 'Mì trứng', amount: -1 }], [{ day: 0, dish: 'Mì trứng', amount: 1 }]]) {
+      expect(loadOpening()).toEqual({ day: 3, cash: 5_000, debts: [] })
+    }
   })
 })

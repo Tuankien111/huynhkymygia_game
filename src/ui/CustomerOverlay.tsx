@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
-import { useCooking } from '../core/cooking'
+import { troubleContext, useCooking } from '../core/cooking'
 import { guestById, type Guest, type GuestMood } from '../core/customers'
 import { ingredientNames } from '../core/menu'
 import { ticket, type Order, type TicketLine } from '../core/orders'
 import { farewells } from '../core/reviewComments'
+import { describeTrouble, isTroublemaker } from '../core/troubles'
 import { CustomerPortrait } from './CustomerPortrait'
 import { FoodIcon } from './FoodArt'
 
@@ -80,6 +81,18 @@ const greetings: Record<Guest['id'], (order: string) => string> = {
   mai: order => `Cho cô ${order} nha!`,
   tu: order => `Giao cho chú ${order} nhé!`,
   minh: order => `Cho mình ${order}.`,
+  teo: order => `Ê, cho đại ca ${order}!`,
+  tien: order => `Dạ, em cần ${order} ạ.`,
+  loan: order => `Làm dì ${order}, lẹ nha con!`,
+  na: order => `Con muốn ăn ${order} á!`,
+  khoa: order => `Chào cả nhà! Cho mình ${order}.`,
+}
+
+function Troublemaker({ guest }: { guest: Guest }) {
+  const s = useCooking()
+  if (!isTroublemaker(guest.id)) return null
+  const { line, mood } = describeTrouble(guest.id, troubleContext(s))
+  return <CustomerCard guest={guest} mood={mood} message={line} />
 }
 
 export function CustomerOverlay() {
@@ -89,6 +102,7 @@ export function CustomerOverlay() {
   const order = useCooking(s => s.orders[s.guestIndex])
   const day = useCooking(s => s.day)
   const guestIndex = useCooking(s => s.guestIndex)
+  const parting = useCooking(s => s.parting)
   const outcome = useCooking(s => s.results[s.results.length - 1]?.outcome)
 
   if (mode === 'practice' || phase === 'summary') return null
@@ -97,11 +111,12 @@ export function CustomerOverlay() {
   if (phase === 'cooking' && deadline !== null) {
     return <WaitingCustomer key={deadline} guest={guest} order={order} deadline={deadline} />
   }
+  if (phase === 'trouble') return <Troublemaker guest={guest} />
   if (phase === 'reaction') {
     const lines = farewells[guest.id]
     return outcome === 'missed'
       ? <CustomerCard guest={guest} mood="sad" message="Thôi, để bữa khác vậy." />
-      : <CustomerCard guest={guest} mood="waiting" message={lines[(day + guestIndex) % lines.length]} />
+      : <CustomerCard guest={guest} mood="waiting" message={parting || lines[(day + guestIndex) % lines.length]} />
   }
   const request = [order.dish.toLowerCase(), order.request].filter(Boolean).join(', ')
   return <CustomerCard guest={guest} mood="waiting" message={greetings[guest.id](request)} order={order} />
