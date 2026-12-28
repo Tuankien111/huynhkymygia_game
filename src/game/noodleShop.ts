@@ -60,10 +60,11 @@ export class NoodleShop extends Phaser.Scene {
       const ctx = dish.getContext()
       ctx.clearRect(0, 0, SHOP_WIDTH, SHOP_HEIGHT)
       const { step, added } = state
-      const empty = ['ready', 'boiling', 'overdone'].includes(step)
+      const preview = step === 'menu' && state.mode === 'practice'
+      const empty = (step === 'menu' && !preview) || ['ready', 'boiling', 'overdone'].includes(step)
       const dry = step === 'drained' || step === 'pouring'
       drawNoodles(ctx, empty ? 'empty' : dry ? 'dry' : 'soup',
-        step === 'menu' ? ['egg', 'pork', 'greens'] : added)
+        preview ? ['egg', 'pork', 'greens'] : added)
       if (step === 'boiling' || step === 'overdone') drawBlanching(ctx)
       if (step === 'pouring') drawPour(ctx)
       dish.refresh()
@@ -71,7 +72,7 @@ export class NoodleShop extends Phaser.Scene {
     }
     paintDish(useCooking.getState())
     const unsubscribe = useCooking.subscribe((state, prev) => {
-      if (state.step !== prev.step || state.added !== prev.added) paintDish(state)
+      if (state.step !== prev.step || state.added !== prev.added || state.mode !== prev.mode) paintDish(state)
     })
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, unsubscribe)
     this.events.once(Phaser.Scenes.Events.DESTROY, unsubscribe)

@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { useGameStore } from '../core'
 import { mountGame } from '../game'
 import { useCooking } from '../core/cooking'
+import { CustomerOverlay } from './CustomerOverlay'
 import { Cooking, Station } from './Cooking'
 
 function DayHud() {
@@ -33,6 +34,7 @@ function GameStage() {
   return (
     <section className="game-stage" aria-label="Khu vực chơi">
       <div className="game-stage__host" ref={hostRef} />
+      <CustomerOverlay />
       <Station />
     </section>
   )

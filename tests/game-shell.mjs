@@ -20,6 +20,7 @@ async function checkLayout(page, width, height) {
 }
 
 async function cookBowl(page) {
+  await page.getByRole('button', { name: 'Nấu tự do' }).click()
   await page.getByRole('button', { name: /Mì đặc biệt/ }).click()
   await page.getByRole('button', { name: 'Trụng mì', exact: true }).click()
   await page.getByText('Vớt ngay để mì dai ngon!').waitFor({ timeout: 7000 })
@@ -35,6 +36,23 @@ async function cookBowl(page) {
   await page.getByRole('button', { name: 'Nấu tô tiếp theo' }).click()
   assert.match(await page.locator('.day-hud').textContent(), /1 tô/)
   assert.equal(await page.locator('canvas').count(), 1)
+}
+
+async function serveFirstGuest(page) {
+  await page.locator('.recipe').filter({ hasText: 'Mì xá xíu' }).click()
+  assert.equal(await page.locator('.recipes').count(), 1)
+  await page.locator('.recipe').filter({ hasText: 'Mì trứng' }).click()
+  await page.getByRole('button', { name: 'Trụng mì', exact: true }).click()
+  await page.getByText('Vớt ngay để mì dai ngon!').waitFor({ timeout: 7000 })
+  await page.getByRole('button', { name: 'Vớt mì', exact: true }).click()
+  await page.getByRole('button', { name: 'Chan nước vào tô' }).click()
+  for (const item of ['Trứng', 'Cải thìa']) {
+    await page.getByRole('button', { name: item, exact: true }).click()
+  }
+  await page.getByRole('button', { name: 'Phục vụ', exact: true }).click()
+  await page.getByRole('button', { name: 'Khách tiếp theo' }).click()
+  await page.getByText(/Chú Tư/).first().waitFor({ timeout: 3000 })
+  assert.match(await page.locator('.day-hud').textContent(), /1 tô/)
 }
 
 async function checkGame(engine, url) {
@@ -59,6 +77,7 @@ async function checkGame(engine, url) {
         await checkLayout(page, width, height)
       }
       if (mobile) await cookBowl(page)
+      else await serveFirstGuest(page)
       await page.close()
     }
     assert.deepEqual(errors, [])
