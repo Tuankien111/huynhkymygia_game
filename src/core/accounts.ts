@@ -1,28 +1,25 @@
-import { guests, type Outcome } from './customers'
-import { dailyOverhead, perfectTip, prices, startingCash, type OrderLine, type Statement } from './pricing'
+import type { OrderResult } from './customers'
+import { ordersPerDay } from './orders'
+import { dailyOverhead, startingCash } from './pricing'
 
-export function statement(results: readonly Outcome[], opening: number): Statement {
-  const lines: OrderLine[] = []
-  let sales = 0
-  let tips = 0
-  let ingredients = 0
+export type Statement = {
+  opening: number
+  sales: number
+  tips: number
+  ingredients: number
+  overhead: number
+  profit: number
+  closing: number
+}
 
-  for (const [index, { recipe }] of guests.entries()) {
-    const outcome = results[index]
-    if (outcome === undefined) continue
-
-    const { price, cost } = prices[recipe]
-    const sale = outcome === 'missed' ? 0 : price
-    const tip = outcome === 'perfect' ? perfectTip : 0
-    lines.push({ recipe, outcome, sale, tip, cost, net: sale + tip - cost })
-    sales += sale
-    tips += tip
-    ingredients += cost
-  }
-
-  const overhead = lines.length === guests.length ? dailyOverhead : 0
+export function statement(results: readonly OrderResult[], opening: number): Statement {
+  const sum = (key: 'sale' | 'tip' | 'cost') => results.reduce((total, line) => total + line[key], 0)
+  const sales = sum('sale')
+  const tips = sum('tip')
+  const ingredients = sum('cost')
+  const overhead = results.length === ordersPerDay ? dailyOverhead : 0
   const profit = sales + tips - ingredients - overhead
-  return { opening, lines, sales, tips, ingredients, overhead, profit, closing: opening + profit }
+  return { opening, sales, tips, ingredients, overhead, profit, closing: opening + profit }
 }
 
 const checkpointKey = 'huynh-ky-my-gia:daily-accounts'

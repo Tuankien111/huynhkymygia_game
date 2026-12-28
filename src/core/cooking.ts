@@ -1,55 +1,64 @@
 import { create } from 'zustand'
 import { loadOpening, saveOpening, statement } from './accounts'
-import { guests, type Outcome, type Service } from './customers'
-import { isDelivery, loadReviews, recordReview, replyLimit, type Review } from './reviews'
-
-export const toppings = {
-  egg: 'Trứng',
-  pork: 'Xá xíu',
-  greens: 'Cải thìa',
-}
-
-export type Topping = keyof typeof toppings
-export const recipes = {
-  egg: { name: 'Mì trứng', needs: ['egg', 'greens'] },
-  pork: { name: 'Mì xá xíu', needs: ['pork', 'greens'] },
-  special: { name: 'Mì đặc biệt', needs: ['pork', 'egg', 'greens'] },
-} as const satisfies Record<string, { name: string; needs: readonly Topping[] }>
-export type Recipe = keyof typeof recipes
+import { guestById, isDelivery, type OrderResult } from './customers'
+import { bowlSlots, toppings, type Noodle, type Shelf, type Topping } from './menu'
+import { dayOrders, matches, payment, type Order } from './orders'
+import { bowlCost } from './pricing'
+import { archive, loadReviews, replyLimit, writeReview, type Review } from './reviews'
 
 export const blanch = { ready: 3000, perfectFrom: 3600, perfectUntil: 4800, limit: 5500 }
 export const pourDuration = 900
+// Shelf counters point at missing ingredients while a new owner learns the kitchen.
+export const hintDays = 3
 
-type Step = 'menu' | 'ready' | 'boiling' | 'overdone' | 'drained' | 'pouring' | 'garnish' | 'packing' | 'served'
+type Step = 'menu' | 'boiling' | 'overdone' | 'drained' | 'pouring' | 'garnish' | 'packing' | 'served'
 type PackingItem = 'noodles' | 'broth'
 type Bowl = {
-  recipe: Recipe
+  noodle: Noodle | null
   step: Step
   startedAt: number
   perfect: boolean
   added: Topping[]
+  shelf: Shelf
   packed: PackingItem[]
   hint: string
 }
 
 const fresh: Bowl = {
-  recipe: 'egg', step: 'menu', startedAt: 0, perfect: false, added: [], packed: [], hint: '',
+  noodle: null, step: 'menu', startedAt: 0, perfect: false, added: [], shelf: 'meat', packed: [], hint: '',
 }
 
-type Cooking = Bowl & Service & {
+type Cooking = Bowl & {
+  mode: 'shift' | 'practice'
+  phase: 'ordering' | 'cooking' | 'reaction' | 'summary'
   day: number
   cash: number
+  orders: Order[]
+  guestIndex: number
+  deadline: number | null
+  // Cost of bowls thrown away during the current order.
+  wasted: number
+  results: OrderResult[]
+  served: number
   reviews: Review[]
+  // Written during the day, newest first, and kept from the player until it closes.
+  sealed: Review[]
+  opened: number
   archiveAvailable: boolean
   respond: (id: number, text: string | null) => void
+  openReview: () => void
   closeDay: () => void
-  served: number
-  choose: (recipe: Recipe, now?: number) => void
+  startShift: () => void
+  practice: () => void
+  nextGuest: () => void
+  choose: (noodle: Noodle, now: number) => void
   act: (now: number) => void
   tick: (now: number) => void
+  browse: (shelf: Shelf) => void
   add: (item: Topping) => void
+  remove: (index: number) => void
   pack: (item: PackingItem, now: number) => void
-  menu: () => void
+  restart: () => void
 }
 
 const freshShift = {
@@ -58,31 +67,42 @@ const freshShift = {
   phase: 'ordering' as const,
   guestIndex: 0,
   deadline: null,
+  wasted: 0,
   results: [],
   served: 0,
+  sealed: [],
+  opened: 0,
 }
 
-export function allAdded(bowl: Bowl) {
-  return recipes[bowl.recipe].needs.every(item => bowl.added.includes(item))
-}
-
-function finishOrder(state: Cooking, outcome: Outcome): Partial<Cooking> {
-  const bowl = outcome === 'missed'
-    ? { ...fresh, recipe: state.recipe }
-    : { step: 'served' as const, served: state.served + 1, hint: '' }
+function finishOrder(s: Cooking, late: boolean): Partial<Cooking> {
+  const order = s.orders[s.guestIndex]
+  const outcome = late ? 'missed' : !matches(order, s) ? 'wrong' : s.perfect ? 'perfect' : 'served'
+  const { sale, tip } = payment(order, outcome)
+  const cost = s.wasted + bowlCost(s.noodle, s.added)
+  const result = {
+    guestId: order.guestId, dish: order.dish, noodle: s.noodle, added: s.added,
+    outcome, sale, tip, cost, net: sale + tip - cost,
+  } satisfies OrderResult
+  const contents = late
+    ? [order.noodle, ...Object.keys(order.needs) as Topping[]]
+    : [s.noodle!, ...s.added]
+  const review = writeReview([...s.sealed, ...s.reviews], { ...result, contents }, s.day)
 
   return {
-    ...bowl,
+    ...(late ? fresh : { step: 'served' as const, served: s.served + 1, hint: '' }),
     phase: 'reaction',
     deadline: null,
-    results: [...state.results, outcome],
-    reviews: recordReview(state.reviews, guests[state.guestIndex], outcome, state.day),
+    results: [...s.results, result],
+    sealed: [review, ...s.sealed],
   }
 }
 
+const opening = loadOpening()
+
 export const useCooking = create<Cooking>()((set, get) => ({
   ...freshShift,
-  ...loadOpening(),
+  ...opening,
+  orders: dayOrders(opening.day),
   reviews: loadReviews(),
   archiveAvailable: true,
   respond: (id, text) => set(s => {
@@ -92,53 +112,54 @@ export const useCooking = create<Cooking>()((set, get) => ({
     if (!current || current.reply === reply) return s
     return { reviews: s.reviews.map(review => review.id === id ? { ...review, reply } : review) }
   }),
+  openReview: () => set(s =>
+    s.phase === 'summary' && s.opened < s.results.length ? { opened: s.opened + 1 } : s),
   closeDay: () => {
     const s = get()
-    if (s.mode !== 'shift' || s.phase !== 'summary' || s.results.length !== guests.length) return
+    if (s.mode !== 'shift' || s.phase !== 'summary') return
 
     const day = s.day + 1
     const cash = statement(s.results, s.cash).closing
-    set({ ...freshShift, day, cash })
+    set({ ...freshShift, day, cash, orders: dayOrders(day) })
     if (get().day === day) saveOpening(day, cash)
   },
   startShift: () => set(s => s.mode === 'practice' ? freshShift : s),
   practice: () => set(s => {
-    if (s.mode !== 'shift' || s.phase !== 'ordering' || s.guestIndex !== 0 || s.results.length > 0) return s
+    if (s.mode !== 'shift' || s.phase !== 'ordering' || s.guestIndex !== 0) return s
     return { ...freshShift, mode: 'practice' }
   }),
   nextGuest: () => set(s => {
     if (s.mode !== 'shift' || s.phase !== 'reaction') return s
     const guestIndex = s.guestIndex + 1
-    if (guestIndex === guests.length) return { ...fresh, phase: 'summary' }
-    return { ...fresh, guestIndex, phase: 'ordering' }
-  }),
-  menu: () => set(s => {
-    if (s.mode === 'practice') return fresh
-    if (s.phase === 'cooking') return { ...fresh, recipe: s.recipe, step: 'ready' }
-    return s
-  }),
-  choose: (recipe, now = performance.now()) => set(s => {
-    if (s.step !== 'menu') return s
-    if (s.mode === 'practice') return { ...fresh, recipe, step: 'ready' }
-    if (s.phase !== 'ordering') return s
-
-    const guest = guests[s.guestIndex]
-    if (recipe !== guest.recipe) {
-      return { hint: `${guest.name} gọi ${recipes[guest.recipe].name.toLowerCase()}.` }
+    if (guestIndex === s.orders.length) {
+      return { ...fresh, wasted: 0, phase: 'summary', reviews: archive(s.sealed, s.reviews), sealed: [] }
     }
-    return { ...fresh, recipe, step: 'ready', phase: 'cooking', deadline: now + guest.patienceMs }
+    return { ...fresh, wasted: 0, guestIndex, phase: 'ordering' }
+  }),
+  restart: () => set(s => {
+    if (s.mode === 'practice') return fresh
+    if (s.phase !== 'cooking') return s
+    return { ...fresh, wasted: s.wasted + bowlCost(s.noodle, s.added) }
+  }),
+  choose: (noodle, now) => set(s => {
+    if (s.step !== 'menu' || s.phase === 'reaction' || s.phase === 'summary') return s
+    if (s.deadline !== null && now >= s.deadline) return finishOrder(s, true)
+
+    const bowl = { ...fresh, noodle, step: 'boiling' as const, startedAt: now }
+    if (s.mode === 'practice' || s.phase === 'cooking') return bowl
+    const { patienceMs } = guestById(s.orders[s.guestIndex].guestId)
+    return { ...bowl, phase: 'cooking', deadline: now + patienceMs }
   }),
   act: now => set(s => {
-    if (s.deadline !== null && now >= s.deadline) return finishOrder(s, 'missed')
+    if (s.deadline !== null && now >= s.deadline) return finishOrder(s, true)
 
     switch (s.step) {
-      case 'ready':
       case 'overdone':
         return { step: 'boiling', startedAt: now, hint: '' }
       case 'boiling': {
         const elapsed = now - s.startedAt
         if (elapsed >= blanch.limit) return { step: 'overdone', hint: '' }
-        if (elapsed < blanch.ready) return { hint: 'Mì còn cứng, chờ thêm chút!' }
+        if (elapsed < blanch.ready) return { hint: 'Sợi còn cứng, chờ thêm chút!' }
         return {
           step: 'drained',
           perfect: elapsed >= blanch.perfectFrom && elapsed <= blanch.perfectUntil,
@@ -148,13 +169,11 @@ export const useCooking = create<Cooking>()((set, get) => ({
       case 'drained':
         return { step: 'pouring', startedAt: now }
       case 'garnish':
-        if (!allAdded(s)) return s
         if (s.mode === 'practice') return { step: 'served', served: s.served + 1, hint: '' }
-        if (isDelivery(guests[s.guestIndex])) return { step: 'packing', hint: '' }
-        return finishOrder(s, s.perfect ? 'perfect' : 'served')
+        if (isDelivery({ id: s.orders[s.guestIndex].guestId })) return { step: 'packing', hint: '' }
+        return finishOrder(s, false)
       case 'packing':
-        if (s.packed.length !== 2) return s
-        return finishOrder(s, s.perfect ? 'perfect' : 'served')
+        return s.packed.length === 2 ? finishOrder(s, false) : s
       case 'served':
         return s.mode === 'practice' ? fresh : s
       default:
@@ -162,23 +181,27 @@ export const useCooking = create<Cooking>()((set, get) => ({
     }
   }),
   tick: now => set(s => {
-    if (s.deadline !== null && now >= s.deadline) return finishOrder(s, 'missed')
+    if (s.deadline !== null && now >= s.deadline) return finishOrder(s, true)
 
     const elapsed = now - s.startedAt
     if (s.step === 'boiling' && elapsed >= blanch.limit) return { step: 'overdone', hint: '' }
     if (s.step === 'pouring' && elapsed >= pourDuration) return { step: 'garnish' }
     return s
   }),
+  browse: shelf => set(s => s.step === 'garnish' ? { shelf, hint: '' } : s),
   add: item => set(s => {
-    if (s.step !== 'garnish' || s.added.includes(item)) return s
-    if (!recipes[s.recipe].needs.some(required => required === item)) {
-      return { hint: 'Món này không cần ' + toppings[item].toLowerCase() + '.' }
-    }
-    return { added: [...s.added, item], hint: '' }
+    if (s.step !== 'garnish') return s
+    if (s.added.length >= bowlSlots) return { hint: 'Tô đầy rồi! Bớt một món trước nhé.' }
+    return { added: [...s.added, item], hint: `Đã thêm ${toppings[item].toLowerCase()}.` }
+  }),
+  remove: index => set(s => {
+    const item = s.added[index]
+    if (s.step !== 'garnish' || !item) return s
+    return { added: s.added.filter((_, i) => i !== index), hint: `Đã bớt ${toppings[item].toLowerCase()}.` }
   }),
   pack: (item, now) => set(s => {
     if (s.step !== 'packing') return s
-    if (s.deadline !== null && now >= s.deadline) return finishOrder(s, 'missed')
+    if (s.deadline !== null && now >= s.deadline) return finishOrder(s, true)
     if (s.packed.includes(item)) return s
     return { packed: [...s.packed, item] }
   }),

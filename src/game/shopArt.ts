@@ -1,34 +1,9 @@
-import type { Topping } from '../core/cooking'
+import type { Ingredient, Noodle, Topping } from '../core/menu'
+import { box, cocoa, drawFood, drawTray, noodleNest, oval, path, type Context } from './foodArt'
 
 export const SHOP_WIDTH = 960
 export const SHOP_HEIGHT = 1200
-type Context = CanvasRenderingContext2D
 type BowlArt = 'empty' | 'dry' | 'soup'
-const cocoa = '#612f26'
-
-function paint(c: Context, fill: string, stroke: string, width: number) {
-  if (fill) { c.fillStyle = fill; c.fill() }
-  if (stroke) { c.strokeStyle = stroke; c.lineWidth = width; c.stroke() }
-}
-
-function path(c: Context, d: string, fill: string, stroke = cocoa, width = 3) {
-  const p = new Path2D(d)
-  if (fill) { c.fillStyle = fill; c.fill(p) }
-  if (stroke) { c.strokeStyle = stroke; c.lineWidth = width; c.stroke(p) }
-}
-
-function oval(c: Context, x: number, y: number, rx: number, ry: number, fill: string, stroke = '', width = 3) {
-  c.beginPath()
-  c.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2)
-  paint(c, fill, stroke, width)
-}
-
-function box(c: Context, x: number, y: number, w: number, h: number, r: number, fill: string, stroke = cocoa) {
-  c.beginPath()
-  c.roundRect(x, y, w, h, r)
-  paint(c, fill, stroke, 3)
-}
-
 function face(c: Context, x: number, y: number, wide = false) {
   c.save()
   c.translate(x, y)
@@ -38,51 +13,6 @@ function face(c: Context, x: number, y: number, wide = false) {
     oval(c, sign * 21 - 1, -2, 1.2, 1.4, '#fff')
   }
   path(c, wide ? 'M-8 1Q0 5 8 1Q7 13 0 13Q-7 13-8 1Z' : 'M-9 2 Q-5 9 0 3 Q5 9 9 2', wide ? '#f27d78' : '', cocoa, 2.6)
-  c.restore()
-}
-
-function topping(c: Context, kind: Topping, x: number, y: number, angle: number, scale = 1) {
-  c.save()
-  c.translate(x, y)
-  c.rotate(angle)
-  c.scale(scale, scale)
-  if (kind === 'egg') {
-    oval(c, 0, 3, 25, 19, '#e9ae6e', cocoa, 2.4)
-    oval(c, 0, 0, 25, 18, '#fff9e3', cocoa, 2.4)
-    oval(c, 2, 0, 14, 12, '#ffa71b', '#d96a28', 2)
-    oval(c, 2, 3, 12, 8, '#ff8b13')
-    oval(c, -3, -5, 5, 2.5, '#fff5a8')
-    oval(c, 5, -6, 1.8, 1.8, '#fff9c5')
-  } else if (kind === 'pork') {
-    path(c, 'M-29 1Q-30-14-4-15Q25-18 29-4Q34 13 8 16Q-28 21-29 1Z', '#c04336', cocoa, 2.2)
-    oval(c, 0, -1, 25, 12, '#ff9d79', '#f27154', 2)
-    path(c, 'M-22 0Q-11 9 0 1T21-3M-18-6Q-9 0-4-6', '', '#ffe4b6', 3.3)
-  } else {
-    for (const a of [-.6, .6, 0]) {
-      c.save()
-      c.translate(0, 18)
-      c.rotate(a)
-      path(c, 'M-4 0Q-5-10-12-21C-28-46-3-56 7-44Q20-43 11-23L4 0Z', a ? '#6bb74a' : '#94d442', '#386036', 2.4)
-      path(c, 'M0 -2L0-30 M0-17L-7-26M0-22L6-31', '', '#d7f077', 3.2)
-      c.restore()
-    }
-    path(c, 'M-9 9Q0 14 9 9L5 23Q0 28-5 23Z', '#edffad', '#386036', 2)
-  }
-  c.restore()
-}
-
-function noodles(c: Context, x: number, y: number) {
-  c.save()
-  c.translate(x, y)
-  for (let i = 0; i < 6; i++) {
-    c.save()
-    c.translate(0, i * 4 - 12)
-    c.scale(1 - Math.abs(3 - i) * .07, 1)
-    const strand = 'M-60 0q8 -7 16 0t16 0t16 0t16 0t16 0t16 0t16 0t12 0'
-    path(c, strand, '', '#c96a21', 6)
-    path(c, strand, '', '#ffe080', 3.6)
-    c.restore()
-  }
   c.restore()
 }
 
@@ -121,30 +51,28 @@ export function drawShop(c: Context) {
   box(c, 244, 412, 202, 64, 17, '#cd774a')
   box(c, 244, 403, 202, 65, 17, '#ffdc99')
   path(c, 'M257 417h18M424 456h10M258 449h22', '', '#df9059', 3)
-  // Three recessed serving trays.
-  for (const [i, kind] of (['egg', 'pork', 'greens'] as const).entries()) {
-    c.save()
-    c.translate(91 + i * 149, 541)
-    box(c, -68, -43, 136, 93, 15, '#c88860')
-    box(c, -68, -48, 136, 92, 15, '#fff9e2')
-    box(c, -60, -40, 120, 76, 11, '#dfad80', '#a26142')
-    box(c, -58, -31, 116, 65, 9, '#f5d4a8', '')
-    if (kind === 'egg') {
-      for (const x of [-33, 0, 33]) topping(c, kind, x, -17, -.26, .9)
-      for (const x of [-23, 20]) topping(c, kind, x, 11, .24)
-    } else if (kind === 'pork') {
-      for (const x of [-27, 22]) {
-        for (let j = 0; j < 4; j++) topping(c, kind, x + j * 2, -23 + j * 13, -.22, .94)
-      }
-    } else {
-      for (const x of [-30, 0, 31]) topping(c, kind, x, -7, .35, .88)
-      for (const x of [-18, 23]) topping(c, kind, x, 13, -.45, .78)
-    }
-    c.restore()
-  }
 }
 
-export function drawNoodles(c: Context, bowl: BowlArt, toppings: readonly Topping[]) {
+const trayCenters = { 2: [158, 322], 3: [91, 240, 389] }
+
+export function drawTrays(c: Context, items: readonly Ingredient[]) {
+  c.save()
+  c.scale(2, 2)
+  c.lineCap = c.lineJoin = 'round'
+  const centers = trayCenters[items.length as 2 | 3] ?? []
+  for (const [i, x] of centers.entries()) {
+    c.save()
+    c.translate(x, 541)
+    drawTray(c, items[i])
+    c.restore()
+  }
+  c.restore()
+}
+
+// Six portions sit on the noodles in the order they were added.
+const portionSpots = [[-46, -12], [38, -14], [-6, -20], [14, 2], [-28, 6], [50, 4]]
+
+export function drawNoodles(c: Context, bowl: BowlArt, noodle: Noodle, toppings: readonly Topping[]) {
   c.save()
   c.scale(2, 2)
   c.lineJoin = c.lineCap = 'round'
@@ -159,14 +87,16 @@ export function drawNoodles(c: Context, bowl: BowlArt, toppings: readonly Toppin
   if (bowl !== 'empty') {
     path(c, 'M25 0L72-69M38 3L94-55', '', cocoa, 7)
     path(c, 'M25 0L72-69M38 3L94-55', '', '#fc9071', 3)
-    noodles(c, 0, 2)
-    if (toppings.includes('greens')) topping(c, 'greens', -43, -7, -.5, .97)
-    if (toppings.includes('pork')) {
-      for (const x of [-12, 6, 21]) topping(c, 'pork', x, -14 + x * .28, -.35, .95)
-    }
-    if (toppings.includes('egg')) topping(c, 'egg', 43, -6, -.35, 1.07)
+    noodleNest(c, 0, 2, noodle)
     for (let i = 0; i < 10; i++) {
       oval(c, Math.cos(i * 2.3) * 44, 8 + Math.sin(i * 2.7) * 8, 3, 2, '#c4e667', '#4d862e', 1.2)
+    }
+    for (const [i, item] of toppings.entries()) {
+      c.save()
+      c.translate(portionSpots[i][0], portionSpots[i][1])
+      c.scale(.94, .94)
+      drawFood(c, item)
+      c.restore()
     }
   }
   c.translate(0, 37)
@@ -175,10 +105,10 @@ export function drawNoodles(c: Context, bowl: BowlArt, toppings: readonly Toppin
   c.restore()
 }
 
-export function drawBlanching(c: Context) {
+export function drawBlanching(c: Context, noodle: Noodle) {
   c.save()
   c.scale(2, 2)
-  noodles(c, 116, 376)
+  noodleNest(c, 116, 376, noodle)
   c.restore()
 }
 

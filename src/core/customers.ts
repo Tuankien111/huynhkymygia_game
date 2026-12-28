@@ -1,21 +1,31 @@
-import type { Recipe } from './cooking'
+import type { Noodle, Topping } from './menu'
 
 export const guests = [
-  { id: 'mai', name: 'Cô Mai', recipe: 'egg', patienceMs: 60000 },
-  { id: 'tu', name: 'Chú Tư', recipe: 'pork', patienceMs: 50000 },
-  { id: 'minh', name: 'Anh Minh', recipe: 'special', patienceMs: 45000 },
-] as const satisfies ReadonlyArray<{ id: string; name: string; recipe: Recipe; patienceMs: number }>
+  { id: 'mai', name: 'Cô Mai', patienceMs: 75000 },
+  { id: 'tu', name: 'Chú Tư', patienceMs: 65000 },
+  { id: 'minh', name: 'Anh Minh', patienceMs: 60000 },
+] as const satisfies ReadonlyArray<{ id: string; name: string; patienceMs: number }>
 
 export type Guest = typeof guests[number]
 export type GuestMood = 'waiting' | 'impatient' | 'happy' | 'sad'
-export type Outcome = 'perfect' | 'served' | 'missed'
-export type Service = {
-  mode: 'shift' | 'practice'
-  phase: 'ordering' | 'cooking' | 'reaction' | 'summary'
-  guestIndex: number
-  deadline: number | null
-  results: Outcome[]
-  nextGuest: () => void
-  startShift: () => void
-  practice: () => void
+export type Outcome = 'perfect' | 'served' | 'wrong' | 'missed'
+
+export function guestById(id: Guest['id']) {
+  return guests.find(guest => guest.id === id)!
+}
+
+export function isDelivery(guest: Pick<Guest, 'id'>) {
+  return guest.id === 'tu'
+}
+
+export type OrderResult = {
+  guestId: Guest['id']
+  dish: string
+  noodle: Noodle | null
+  added: readonly Topping[]
+  outcome: Outcome
+  sale: number
+  tip: number
+  cost: number
+  net: number
 }

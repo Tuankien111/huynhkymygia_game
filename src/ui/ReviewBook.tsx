@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { recipes, useCooking } from '../core/cooking'
-import { guests } from '../core/customers'
-import { isDelivery, replyLimit, type Review } from '../core/reviews'
+import { useCooking } from '../core/cooking'
+import { guestById, isDelivery } from '../core/customers'
+import { replyLimit, type Review } from '../core/reviews'
 import { CustomerPortrait } from './CustomerPortrait'
 import './review-book.css'
 
+export const moodFor = (stars: number) => stars < 3 ? 'sad' : stars > 3 ? 'happy' : 'waiting'
+
 function ReviewThread({ review, compose }: { review: Review; compose: boolean }) {
-  const guest = guests.find(item => item.id === review.guestId)!
+  const guest = guestById(review.guestId)
   const respond = useCooking(s => s.respond)
   const [editing, setEditing] = useState(compose && !review.reply)
   const [deleting, setDeleting] = useState(false)
@@ -23,11 +25,11 @@ function ReviewThread({ review, compose }: { review: Review; compose: boolean })
   return <article className="review-thread">
     <header>
       <div className="review-face" aria-hidden="true">
-        <CustomerPortrait guest={guest} mood={review.stars === 1 ? 'sad' : 'happy'} />
+        <CustomerPortrait guest={guest} mood={moodFor(review.stars)} />
       </div>
       <div>
         <h3>{guest.name}</h3>
-        <small>Ngày {review.day} · {recipes[guest.recipe].name} · {isDelivery(guest) ? 'Giao hàng' : 'Tại quán'}</small>
+        <small>Ngày {review.day} · {review.dish} · {isDelivery(guest) ? 'Giao hàng' : 'Tại quán'}</small>
       </div>
     </header>
     <div className="review-stars" aria-label={review.stars + ' trên 5 sao'} role="img">

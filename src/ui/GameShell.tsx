@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import { useGameStore } from '../core'
 import { mountGame } from '../game'
 import { statement } from '../core/accounts'
 import { useCooking } from '../core/cooking'
@@ -9,11 +8,14 @@ import { CustomerOverlay } from './CustomerOverlay'
 import { Cooking, Station } from './Cooking'
 
 function DayHud() {
-  const day = useGameStore(state => state.day)
-  const cash = useGameStore(state => state.cash)
+  const day = useCooking(state => state.day)
+  const cash = useCooking(state => state.cash)
   const served = useCooking(state => state.served)
   const results = useCooking(state => state.results)
-  const score = averageStars(results)
+  const reviews = useCooking(state => state.reviews)
+  // The score stays hidden until the owner has opened every review of the day.
+  const revealed = useCooking(state => state.phase === 'summary' && state.opened === state.results.length)
+  const score = revealed ? averageStars(reviews.slice(0, results.length)) : 0
   const { closing } = statement(results, cash)
 
   return (
@@ -34,8 +36,8 @@ function DayHud() {
         </span>
       </div>
       <div className="day-score">
-        <span aria-hidden="true">{'★'.repeat(Math.round(score))}{'☆'.repeat(5 - Math.round(score))}</span>
-        <small>{score ? score.toFixed(1).replace('.', ',') + ' / 5' : 'Chờ chấm sao'}</small>
+        <span aria-hidden="true">{revealed ? '★'.repeat(Math.round(score)) + '☆'.repeat(5 - Math.round(score)) : '? ? ?'}</span>
+        <small>{revealed ? score.toFixed(1).replace('.', ',') + ' / 5' : 'Sao bí mật'}</small>
       </div>
     </div>
   )

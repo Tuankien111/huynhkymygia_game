@@ -1,11 +1,7 @@
-import { guests, type Guest, type Outcome } from './customers'
-import { reviewComments } from './reviewComments'
+import { guests, type Guest, type OrderResult, type Outcome } from './customers'
+import type { Ingredient } from './menu'
+import { reviewComments, type ReviewLine, type ReviewTone } from './reviewComments'
 
-export function isDelivery(guest: Guest) {
-  return guest.id === 'tu'
-}
-
-const stars = { perfect: 5, served: 4, missed: 1 } as const
 export const replyLimit = 300
 const archiveKey = 'huynh-ky-my-gia:reviews:v1'
 const historyLimit = 90
@@ -14,37 +10,74 @@ export type Review = {
   id: number
   day: number
   guestId: Guest['id']
+  dish: string
   stars: number
   comment: string
   reply: string
 }
 
-export function reviewFor(guest: Guest, outcome: Outcome, history: readonly Review[] = []) {
-  const pool = reviewComments[guest.id][outcome]
-  const recent = history.filter(r => r.guestId === guest.id).slice(0, 5)
-  const options = pool.filter(comment => !recent.some(r => r.comment === comment))
-  const comment = options[Math.floor(Math.random() * options.length)]
-  return { stars: stars[outcome], comment }
+// Chance in percent of one to five stars. Skill shifts the odds but promises nothing.
+export const starOdds: Record<Outcome, readonly [number, number, number, number, number]> = {
+  perfect: [13, 12, 15, 25, 35],
+  served: [15, 15, 20, 28, 22],
+  wrong: [30, 25, 20, 13, 12],
+  missed: [65, 20, 10, 3, 2],
 }
 
-export function recordReview(history: Review[], guest: Guest, outcome: Outcome, day: number): Review[] {
-  const review = {
-    ...reviewFor(guest, outcome, history),
-    guestId: guest.id, day, id: (history[0]?.id ?? 0) + 1, reply: '',
-  }
-  return [review, ...history.slice(0, historyLimit - 1)]
+export function rollStars(outcome: Outcome, random = Math.random) {
+  let roll = random() * 100
+  const index = starOdds[outcome].findIndex(chance => (roll -= chance) < 0)
+  return index < 0 ? 5 : index + 1
 }
 
-export function averageStars(results: readonly Outcome[]) {
-  if (!results.length) return 0
-  return results.reduce((total, result) => total + stars[result], 0) / results.length
+function tones(outcome: Outcome, stars: number): ReviewTone[] {
+  if (outcome === 'missed') return [stars > 3 ? 'lucky' : 'missed']
+  const tone = stars === 5 ? 'good' : stars > 2 ? 'mild' : 'bad'
+  return outcome === 'wrong' && stars < 4 ? ['wrong', tone] : [tone]
 }
+
+const textOf = (line: ReviewLine) => typeof line === 'string' ? line : line[0]
+
+function fits(line: ReviewLine, bowl: readonly Ingredient[]) {
+  return typeof line === 'string' || (line.slice(1) as Ingredient[]).every(item => bowl.includes(item))
+}
+
+type Served = Pick<OrderResult, 'guestId' | 'dish' | 'outcome'> & { contents: readonly Ingredient[] }
+
+export function writeReview(
+  history: readonly Review[], served: Served, day: number, random = Math.random,
+): Review {
+  const { guestId, dish, outcome, contents } = served
+  const stars = rollStars(outcome, random)
+  const pool = tones(outcome, stars)
+    .flatMap(tone => reviewComments[guestId][tone])
+    .filter(line => fits(line, contents))
+    .map(textOf)
+  const recent = history.filter(r => r.guestId === guestId).slice(0, 5)
+  const unused = pool.filter(comment => !recent.some(r => r.comment === comment))
+  const options = unused.length ? unused : pool
+  const comment = options[Math.floor(random() * options.length)]
+  return { id: (history[0]?.id ?? 0) + 1, day, guestId, dish, stars, comment, reply: '' }
+}
+
+export function archive(today: readonly Review[], history: readonly Review[]) {
+  return [...today, ...history].slice(0, historyLimit)
+}
+
+export function averageStars(reviews: readonly Review[]) {
+  if (!reviews.length) return 0
+  return reviews.reduce((total, review) => total + review.stars, 0) / reviews.length
+}
+
+// Reviews saved before guests could order freely have no dish.
+const formerDishes: Record<string, string> = { mai: 'Mì trứng', tu: 'Mì xá xíu', minh: 'Mì đặc biệt' }
 
 function validReview(r: Partial<Review> | null): r is Review {
   return !!r && typeof r.id === 'number' && Number.isSafeInteger(r.id) && r.id > 0 &&
     typeof r.day === 'number' && Number.isSafeInteger(r.day) && r.day > 0 &&
     guests.some(guest => guest.id === r.guestId) &&
-    typeof r.stars === 'number' && [1, 4, 5].includes(r.stars) &&
+    typeof r.dish === 'string' && r.dish.length > 0 && r.dish.length <= 60 &&
+    typeof r.stars === 'number' && [1, 2, 3, 4, 5].includes(r.stars) &&
     typeof r.comment === 'string' && r.comment.length > 0 && r.comment.length <= 200 &&
     typeof r.reply === 'string' && r.reply.length <= replyLimit
 }
@@ -52,8 +85,9 @@ function validReview(r: Partial<Review> | null): r is Review {
 export function loadReviews(): Review[] {
   try {
     const data: unknown = JSON.parse(globalThis.localStorage?.getItem(archiveKey) ?? '[]')
-    if (Array.isArray(data) && data.length <= historyLimit && data.every(validReview) &&
-        data.every((r, i) => !i || data[i - 1].id > r.id)) return data
+    if (!Array.isArray(data) || data.length > historyLimit) return []
+    const reviews = data.map(r => r && { ...r, dish: r.dish ?? formerDishes[r.guestId] })
+    if (reviews.every(validReview) && reviews.every((r, i) => !i || reviews[i - 1].id > r.id)) return reviews
   } catch {
     // A damaged or inaccessible archive must not block a new shift.
   }

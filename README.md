@@ -15,16 +15,26 @@ Steam and sparkles should move unless reduced motion is enabled before loading t
 React owns the Vietnamese interface and mounts a single Phaser canvas. Keep day state and business rules in src/core, independent of rendering. Dispose the game on unmount.
 
 ## Art
-The stall backdrop is `src/game/noodle-stall.webp`, an original AI-generated illustration. `src/game/shopArt.ts` draws the pot, bowl and trays over it. The scene repaints these into one opaque texture when the order changes, so each frame copies a single layer. Guests and dishes in the interface are SVG components in `src/ui`. Nunito ships with the build, so the game needs no font CDN.
+The stall backdrop is `src/game/noodle-stall.webp`, an original AI-generated illustration. `src/game/shopArt.ts` draws the pot, bowl and trays over it, using the ingredients in `src/game/foodArt.ts`. The interface turns the same drawings into ticket, shelf and bowl pictures. The scene repaints these into one opaque texture when the order changes, so each frame copies a single layer. Guests are SVG components in `src/ui`. Nunito ships with the build, so the game needs no font CDN.
 
 ## Roadmap
-Foundation → Chinatown kitchen art → cooking → customers → daily accounts → delivery and reviews → inventory → upgrades → polish → release.
+Foundation → Chinatown kitchen art → cooking → customers → daily accounts → delivery and reviews → open kitchen and troublemakers → inventory → upgrades → polish → release.
 
-## Phase 5 playtest
-Serve Cô Mai at the counter. For Chú Tư's delivery, cook mì xá xíu, choose **Đóng gói**, pack the noodles and broth separately, then select **Giao cho tài xế**. The original 50-second timer includes packing. Serve Anh Minh and open **Xem kết quả → Đánh giá**. A perfect bowl earns five stars, a regular bowl earns four and an expired order earns one. Delivery uses the same prices and costs as counter service. **Sang ngày mới** saves the next opening day and cash locally in the current browser.
+## Phase 6 playtest
+Each day brings five random orders from three guests. The ticket shows the dish in pictures: ticks mark what the bowl already has, and a crossed ingredient must stay out.
+1. Tap a noodle tray, lift the noodles inside the starred zone and pour the broth.
+2. Choose one of four shelves. The counter shows three trays at a time, so twelve toppings never crowd the screen.
+3. Tap a tray to add a topping, or tap a filled slot to take it out. A bowl holds six toppings.
+4. Select **Phục vụ**, or pack Chú Tư's delivery and hand it to the driver.
+
+Any combination can be served. Extra toppings are accepted but cost money, and a wrong bowl earns half price. Starting a bowl again charges for the ingredients thrown away. Shelf counters point at missing toppings during the first three days only. **Nấu tự do** in the opening menu cooks without affecting the shop's cash.
+
+Recipes and shelves live in `src/core/menu.ts`, prices in `src/core/pricing.ts` and order rules in `src/core/orders.ts`. **Sang ngày mới** saves the next opening day and cash locally in the current browser.
 
 ## Customer feedback
-Each order draws one line from `src/core/reviewComments.ts` for its guest and outcome, excluding the guest's five most recent lines. Select **Trả lời** after an order or under **Đánh giá** to post a reply as the shop owner. **Sổ đánh giá** in the opening menu shows the latest 90 reviews and lets the player edit or remove replies. The browser saves this history separately from the day checkpoint. Reloading an unfinished day retains the reviews, even if the player serves the same guest again.
+Guests leave without showing their verdict. Reviews stay sealed until the day closes, then open one at a time under **Xem kết quả → Đánh giá**. Stars are random: a good bowl improves the odds but never guarantees a kind review. The odds live in `src/core/reviews.ts`.
+
+Each review draws one line from `src/core/reviewComments.ts` that suits its guest, stars and ingredients, avoiding that guest's recent lines. Select **Trả lời** to post a reply as the shop owner. **Sổ đánh giá** in the opening menu shows the latest 90 reviews and lets the player edit or remove replies. The browser saves reviews when the day closes, so reloading an unfinished day discards them.
 
 ## GitHub Pages playtest
 GitHub Pages serves the generated `/docs` folder on `temp-release`. Integrate the desired feature branches there and run `npm run build -- --base ./ --outDir docs` on that branch. Keep `docs/.nojekyll` in the release commit and publish the complete generated folder together. The relative asset paths allow the game to run under the repository subpath. To test a published build, set `GAME_TEST_URL` to the full Pages URL and run `node tests/game-shell.mjs`.
