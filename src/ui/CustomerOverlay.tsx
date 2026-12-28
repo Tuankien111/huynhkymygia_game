@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { recipes, useCooking } from '../core/cooking'
 import { guests, type Guest, type GuestMood, type Outcome } from '../core/customers'
+import { isDelivery, reviewFor } from '../core/reviews'
 import { CustomerPortrait } from './CustomerPortrait'
 
 const reactions: Record<Outcome, string> = {
@@ -15,9 +16,10 @@ type CustomerCardProps = {
   mood: GuestMood
   message: string
   remaining?: number
+  review?: ReturnType<typeof reviewFor>
 }
 
-function CustomerCard({ guest, guestIndex, mood, message, remaining }: CustomerCardProps) {
+function CustomerCard({ guest, guestIndex, mood, message, remaining, review }: CustomerCardProps) {
   return <div className="customer-overlay">
     <div className="customer-overlay__portrait" aria-hidden="true">
       <CustomerPortrait guest={guest} mood={mood} />
@@ -27,7 +29,16 @@ function CustomerCard({ guest, guestIndex, mood, message, remaining }: CustomerC
         <strong>{guest.name}</strong>
         <span>{guestIndex + 1}/{guests.length}</span>
       </div>
-      <p role="status">{message}</p>
+      <div role="status">
+        <p>{message}</p>
+        {review && <div className="customer-review">
+          <span className="customer-review__rating" role="img" aria-label={`${review.stars} trên 5 sao`}>
+            <span aria-hidden="true">{'★'.repeat(review.stars)}</span>
+            <span className="customer-review__empty" aria-hidden="true">{'☆'.repeat(5 - review.stars)}</span>
+          </span>
+          <p className="customer-review__comment">{review.comment}</p>
+        </div>}
+      </div>
       {remaining !== undefined && <div className="customer-patience">
         <meter aria-label="Thời gian khách còn chờ" min={0} max={guest.patienceMs / 1000} value={remaining} />
         <span>{remaining} giây</span>
@@ -66,10 +77,11 @@ export function CustomerOverlay() {
   }
 
   if (phase === 'reaction') {
+    const deliveryMessage = outcome === 'missed' ? 'Đơn đã hủy.' : 'Chú nhận được mì rồi!'
     return <CustomerCard guest={guest} guestIndex={guestIndex} mood={outcome === 'missed' ? 'sad' : 'happy'}
-      message={reactions[outcome]} />
+      message={isDelivery(guest) ? deliveryMessage : reactions[outcome]} review={reviewFor(guest, outcome)} />
   }
 
   return <CustomerCard guest={guest} guestIndex={guestIndex} mood="waiting"
-    message={`Cho tôi một tô ${recipes[guest.recipe].name.toLowerCase()}.`} />
+    message={isDelivery(guest) ? 'Giao cho chú một tô mì xá xíu nhé!' : `Cho tôi một tô ${recipes[guest.recipe].name.toLowerCase()}.`} />
 }
