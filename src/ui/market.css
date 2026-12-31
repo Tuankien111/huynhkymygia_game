@@ -3,7 +3,7 @@
 .market-map {position:relative;aspect-ratio:2/3;background:url(./market.png) center/cover;border-radius:18px;box-shadow:var(--lift);container-type:inline-size}
 .market-map strong {position:absolute;left:33%;top:10.1%;width:32%;height:3.85%;background:#ffdb90;border-radius:18px;text-align:center;font-size:3.9cqw;font-weight:1000;display:grid;align-items:center}
 .market-map button {position:absolute;width:45%;height:22%;border-radius:14px}
-.market-map button:hover,.market-map button:focus-visible {background:#fff4ae29;box-shadow:inset 0 0 0 3px #fff5a5}
+.market-map,.market-head {-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .market-cat {position:absolute;font-size:9cqw;pointer-events:none;filter:drop-shadow(0 2px 2px #703008);animation:visit .4s ease-out}
 @keyframes visit {from {top:84%;left:46%}}
 @media(prefers-reduced-motion:reduce){.market-cat{animation:none}}
