@@ -7,6 +7,9 @@ import { isTroublemaker } from './troubles'
 export type Stock = Partial<Record<Ingredient, number>>
 export const items = Object.keys(ingredientNames) as Ingredient[]
 export const price = (item: Ingredient) => item in noodles ? bowlBase.cost : toppingPrices[item as Topping].cost
+// The shop cannot send more to the market than it owns, or less than it has already spent there.
+export const fitsBudget = (amount: number, owned: number, spent: number) =>
+  Number.isSafeInteger(amount) && amount >= spent && amount <= Math.max(owned, 0)
 export const odds = (total: number, bid: number) => bid >= total ? 1 : bid * 4 >= total * 3 ? .5 : 0
 export function adjust(stock: Stock, item: Ingredient, delta: number): Stock {
   return { ...stock, [item]: (stock[item] ?? 0) + delta }

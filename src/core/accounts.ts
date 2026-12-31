@@ -1,4 +1,4 @@
-import { items, type Stock } from './market'
+import { fitsBudget, items, type Stock } from './market'
 import type { OrderResult } from './customers'
 import { ordersPerDay } from './orders'
 import { dailyOverhead, startingCash } from './pricing'
@@ -32,7 +32,8 @@ const checkpointVersion = 1
 export type Debt = { day: number; dish: string; amount: number }
 export const totalDebt = (debts: readonly Debt[]) => debts.reduce((total, { amount }) => total + amount, 0)
 
-type Opening = { before?: Stock; stock?: Stock; spent?: number; day: number; cash: number; debts: Debt[] }
+// budget is the money taken to the market this morning, spent part included.
+type Opening = { before?: Stock; stock?: Stock; spent?: number; budget?: number; day: number; cash: number; debts: Debt[] }
 type Checkpoint = Omit<Opening, 'debts'> & { version: typeof checkpointVersion; debts?: unknown }
 
 function isCheckpoint(value: unknown): value is Checkpoint {
@@ -70,10 +71,9 @@ export function loadOpening(): Opening {
     const checkpoint: unknown = raw ? JSON.parse(raw) : null
     if (isCheckpoint(checkpoint)) {
       const stock = readStock(checkpoint.stock)
-      const market = stock
-        ? { before: readStock(checkpoint.before), stock,
-            spent: Number.isSafeInteger(checkpoint.spent) && checkpoint.spent! >= 0 ? checkpoint.spent : 0 }
-        : {}
+      const spent = Number.isSafeInteger(checkpoint.spent) && checkpoint.spent! >= 0 ? checkpoint.spent! : 0
+      const budget = fitsBudget(checkpoint.budget!, checkpoint.cash + spent, spent) ? checkpoint.budget : undefined
+      const market = stock ? { before: readStock(checkpoint.before), stock, spent, budget } : {}
       return { ...market, day: checkpoint.day, cash: checkpoint.cash, debts: readDebts(checkpoint.debts) }
     }
   } catch {
@@ -82,8 +82,8 @@ export function loadOpening(): Opening {
   return { day: 1, cash: startingCash, debts: [] }
 }
 
-export function saveOpening(day: number, cash: number, debts: readonly Debt[], stock?: Stock, spent?: number, before?: Stock): void {
-  const checkpoint = { version: checkpointVersion, day, cash, debts, stock, spent, before }
+export function saveOpening({ day, cash, debts, stock, spent, budget, before }: Opening): void {
+  const checkpoint = { version: checkpointVersion, day, cash, debts, stock, spent, budget, before }
   if (!isCheckpoint(checkpoint)) return
 
   try {

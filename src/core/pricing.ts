@@ -1,7 +1,8 @@
 import type { Noodle, Topping } from './menu'
 
 // Playtest balance, in whole Vietnamese đồng.
-export const startingCash = 100_000
+export const startingCash = 500_000
+export const rescueCash = 100_000
 export const dailyOverhead = 30_000
 export const perfectTip = 5_000
 export const bowlBase = { price: 18_000, cost: 7_000 }

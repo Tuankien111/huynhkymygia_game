@@ -1,11 +1,11 @@
-import { adjust, available, items, marketOrders, odds, plan, price, type Stock } from './market'
+import { adjust, available, fitsBudget, items, marketOrders, odds, plan, price, type Stock } from './market'
 import type { Ingredient } from './menu'
 import { create } from 'zustand'
 import { loadOpening, saveOpening, statement, totalDebt, type Debt } from './accounts'
 import { guestById, isDelivery, type OrderResult } from './customers'
 import { bowlSlots, toppings, type Noodle, type Shelf, type Topping } from './menu'
 import { changeOfMind, dayOrders, matches, payment, type Order } from './orders'
-import { bowlCost } from './pricing'
+import { bowlCost, rescueCash } from './pricing'
 import { archive, loadReviews, replyLimit, writeReview, type Review } from './reviews'
 import {
   decideTrouble, giftFor, isTroublemaker, repayBonus, repayChance,
@@ -58,6 +58,9 @@ type Cooking = Bowl & Visit & {
   shopping: boolean
   stock?: Stock
   spent: number
+  // Money taken to the market today. Undefined until the owner decides.
+  budget?: number
+  setBudget: (amount: number) => boolean
   buy: (item: Ingredient, qty: number, bid: number) => boolean
   openShop: () => void
   undoShopping: () => void
@@ -184,6 +187,11 @@ export function blockedChoice(s: Cooking, choice: ChoiceId) {
     (choice === 'tien-remake' && !available(s.stock,order)))
 }
 
+// The first morning takes everything along, and an empty till leaves nothing to decide.
+function defaultBudget(day: number, owned: number) {
+  return day === 1 || owned <= 0 ? Math.max(owned, 0) : undefined
+}
+
 const opening = loadOpening()
 
 export const useCooking = create<Cooking>()((set, get) => ({
@@ -192,23 +200,33 @@ export const useCooking = create<Cooking>()((set, get) => ({
   before: opening.before ?? opening.stock ?? {},
   stock: opening.stock ?? {},
   spent: opening.spent ?? 0,
+  budget: opening.budget ?? defaultBudget(opening.day, opening.cash + (opening.spent ?? 0)),
   shopping: true,
+  setBudget: amount => {
+    const s = get()
+    if (!s.shopping || !fitsBudget(amount, s.cash + s.spent, s.spent)) return false
+    set({ budget: amount })
+    saveOpening({ ...s, budget: amount })
+    return true
+  },
   buy: (item, qty, bid) => {
     const s = get()
     if (!s.shopping || !s.stock || !items.includes(item) || !Number.isSafeInteger(qty) || qty < 1 ||
-      qty + (s.stock[item] ?? 0) > 999 || !Number.isSafeInteger(bid) || bid > s.cash || bid < 1 ||
+      qty + (s.stock[item] ?? 0) > 999 || !Number.isSafeInteger(bid) || bid > (s.budget ?? 0) - s.spent || bid < 1 ||
       bid > qty * price(item) || Math.random() >= odds(qty * price(item), bid)) return false
     const stock = adjust(s.stock, item, qty)
-    set({ stock, cash: s.cash - bid, spent: s.spent + bid })
-    saveOpening(s.day, s.cash - bid, s.debts, stock, s.spent + bid, s.before)
+    const bought = { stock, cash: s.cash - bid, spent: s.spent + bid }
+    set(bought)
+    saveOpening({ ...s, ...bought })
     return true
   },
   undoShopping: () => {
     const s = get()
     if (!s.shopping || !s.stock || (!s.spent && (s.cash >= 12000 || plan(s.stock).menu.length))) return
-    const cash = s.spent ? s.cash + s.spent : s.cash + 100000
-    set({ cash, spent: 0, stock: s.before })
-    saveOpening(s.day, cash, s.debts, s.before, 0)
+    const cash = s.cash + (s.spent || rescueCash)
+    const returned = { cash, spent: 0, stock: s.before, budget: s.spent ? s.budget : Math.max(cash, 0) }
+    set(returned)
+    saveOpening({ ...s, ...returned })
   },
   openShop: () => set(s => {
     if (!s.shopping || !s.stock) return s
@@ -233,8 +251,9 @@ export const useCooking = create<Cooking>()((set, get) => ({
 
     const day = s.day + 1
     const cash = statement(s.results, s.cash + s.spent, s.orders.length, s.stock ? s.spent : undefined).closing
-    set({ ...freshShift, before: s.stock ?? {}, shopping: !!s.stock, spent: 0, day, cash, orders: dayOrders(day) })
-    if (get().day === day) saveOpening(day, cash, get().debts, s.stock, s.stock ? 0 : undefined)
+    const budget = s.stock && defaultBudget(day, cash)
+    set({ ...freshShift, before: s.stock ?? {}, shopping: !!s.stock, spent: 0, budget, day, cash, orders: dayOrders(day) })
+    if (get().day === day) saveOpening({ day, cash, debts: s.debts, stock: s.stock, spent: s.stock && 0, budget })
   },
   startShift: () => set(s => s.mode === 'practice' ? freshShift : s),
   practice: () => set(s => {

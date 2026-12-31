@@ -21,7 +21,9 @@ The stall backdrop is `src/game/noodle-stall.webp`, an original AI-generated ill
 Foundation → Chinatown kitchen art → cooking → customers → daily accounts → delivery and reviews → open kitchen → troublemakers and debts → inventory → upgrades → polish → release.
 
 ## Morning market
-Tap a stall to buy portions using the opening balance. A full-price purchase always succeeds. Offers of at least 75% and below full price have a 50% chance per attempt. Lower offers fail. Use **Giỏ hàng** to check recipes or return all purchases from this morning. **Về quán → Mở bán** starts the shift once there is at least one complete recipe. A starter basket of five portions each of mì, eggs and greens costs 60,000₫.
+A new shop starts with 500,000₫ and takes all of it along on the first morning. From day two the owner types how much to take, up to what the shop owns. The rest stays at the shop, and unspent money comes back with the owner. Tap the money board to change the amount later in the morning.
+
+Tap a stall to buy portions with the money taken along. A full-price purchase always succeeds. Offers of at least 75% and below full price have a 50% chance per attempt. Lower offers fail. Use **Giỏ hàng** to check recipes or return all purchases from this morning. **Về quán → Mở bán** starts the shift once there is at least one complete recipe. A starter basket of five portions each of mì, eggs and greens costs 60,000₫.
 
 Purchases are saved immediately. Reloading during service returns to the morning after shopping. **Sang ngày mới** carries over the final balance, debts and remaining stock. When cash is below the cheapest full-price bowl and the pantry cannot produce a meal, the basket offers emergency funding after returning today's purchases.
 
