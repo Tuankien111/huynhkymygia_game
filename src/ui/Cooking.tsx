@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
-import { blockedChoice, blanch, hintDays, pourDuration, troubleContext, useCooking } from '../core/cooking'
-import { isDelivery, type Outcome } from '../core/customers'
-import { bowlSlots, noodles, shelves, toppings, type Noodle, type Shelf } from '../core/menu'
-import { countOf } from '../core/orders'
-import { money } from '../core/pricing'
+import { blockedChoice, canRemake, pourDuration, troubleContext, useCooking } from '../core/cooking'
+import { isDelivery, isLost, type Outcome } from '../core/customers'
+import { noodlesAfter, type Noodles } from '../core/doneness'
+import { available } from '../core/market'
+import { bowlSlots, toppings } from '../core/menu'
+import { bowlCost, money } from '../core/pricing'
+import { potDoneness, staffIds } from '../core/shop'
 import { describeTrouble, isTroublemaker } from '../core/troubles'
 import { DebtButton } from './DebtBook'
 import { ReviewButton } from './ReviewBook'
@@ -14,38 +16,18 @@ import './kitchen.css'
 import './trouble.css'
 
 const act = () => useCooking.getState().act(performance.now())
-const noodleKeys = Object.keys(noodles) as Noodle[]
-const shelfKeys = Object.keys(shelves) as Shelf[]
-const percent = (ms: number) => (ms / blanch.limit) * 100 + '%'
 export const outcomeLabels: Record<Outcome, string> = {
   perfect: 'Đúng món, sợi chuẩn',
   served: 'Đúng món',
-  wrong: 'Sai món',
+  raw: 'Đúng món, sợi còn sống',
+  mushy: 'Đúng món, sợi bị nhão',
+  wrong: 'Sai món, khách bỏ đi',
   missed: 'Lỡ đơn',
 }
 
-// Controls placed over the pot, bowl and trays in the scene.
+// The pot and the bowl in the scene answer to taps as well as the tools on the counter.
 export function Station() {
-  const stock = useCooking(s => s.mode === 'shift' ? s.stock : undefined)
-  const { step, phase, shelf, added, add, choose } = useCooking()
-  if (step === 'menu' && (phase === 'ordering' || phase === 'cooking')) {
-    return <div className="trays trays--noodles">
-      {noodleKeys.map(id => <button key={id} disabled={!!stock && !stock[id]} type="button" aria-label={'Trụng ' + noodles[id].toLowerCase()}
-        onClick={() => choose(id, performance.now())}>
-        <span className="tray-name">{noodles[id]}{stock && ' · ' + (stock[id] || 0)}</span>
-      </button>)}
-    </div>
-  }
-  if (step === 'garnish' && phase !== 'trouble') return <div className="trays">
-    {shelves[shelf].items.map(item => {
-      const count = countOf(added, item)
-      return <button key={item} type="button" data-item={item} disabled={!!stock && !stock[item]}
-        aria-label={'Thêm ' + toppings[item].toLowerCase()} onClick={() => add(item)}>
-        <span className="tray-name">{toppings[item]}{stock && ' · ' + (stock[item] || 0)}</span>
-        {count > 0 && <b className="tray-count">{count}</b>}
-      </button>
-    })}
-  </div>
+  const step = useCooking(s => s.step)
   if (step !== 'boiling' && step !== 'drained') return null
   const pot = step === 'boiling'
   return <button type="button" className={`station ${pot ? 'pot' : 'dish'}`}
@@ -54,27 +36,43 @@ export function Station() {
   </button>
 }
 
-function BlanchMeter({ startedAt, hint }: { startedAt: number; hint: string }) {
+const boilingHints: Record<Noodles, string> = {
+  raw: 'Sợi còn sống. Vớt lúc nào cũng được, khách sẽ đánh giá!',
+  good: 'Sợi chín rồi, vớt được!',
+  perfect: 'Vớt ngay để sợi dai ngon!',
+  mushy: 'Sợi bắt đầu nhão, vớt lẹ lên!',
+}
+const liftedHints: Record<Noodles, string> = {
+  raw: 'Lỡ tay rồi, sợi còn sống!',
+  good: 'Đã vớt sợi ra tô.',
+  perfect: 'Vớt chuẩn! Sợi vừa chín tới.',
+  mushy: 'Vớt trễ, sợi bị nhão rồi!',
+}
+
+function BlanchMeter({ startedAt }: { startedAt: number }) {
+  const upgrades = useCooking(s => s.upgrades)
   const [elapsed, setElapsed] = useState(0)
   useEffect(() => {
     let frame: number
     const animate = () => {
-      setElapsed(performance.now() - startedAt)
+      setElapsed(Math.max(0, performance.now() - startedAt))
       frame = requestAnimationFrame(animate)
     }
     animate()
     return () => cancelAnimationFrame(frame)
   }, [startedAt])
-  const ready = elapsed >= blanch.ready
-  const perfect = elapsed >= blanch.perfectFrom && elapsed <= blanch.perfectUntil
+  const zones = potDoneness(upgrades)
+  const at = (ms: number) => (ms / zones.limit) * 100 + '%'
+  const span = (from: number, until: number) => ({ left: at(from), width: at(until - from) })
   return <div className="timing">
-    <p role="status">{perfect ? 'Vớt ngay để sợi dai ngon!' : ready ? 'Sợi chín rồi, vớt thôi!' : hint || 'Vớt khi kim vào vùng có ngôi sao.'}</p>
+    <p role="status">{boilingHints[noodlesAfter(elapsed, zones)]}</p>
     <div className="meter" aria-hidden="true">
-      <div className="ready-zone" style={{ left: percent(blanch.ready) }} />
-      <div className="sweet-spot" style={{ left: percent(blanch.perfectFrom), width: percent(blanch.perfectUntil - blanch.perfectFrom) }}>★</div>
-      <div className="needle" style={{ left: percent(Math.min(elapsed, blanch.limit)) }} />
+      <div className="ready-zone" style={span(zones.ready, zones.mushy)} />
+      <div className="sweet-spot" style={span(zones.perfectFrom, zones.perfectUntil)}>★</div>
+      <div className="mushy-zone" style={span(zones.mushy, zones.limit)} />
+      <div className="needle" style={{ left: at(Math.min(elapsed, zones.limit)) }} />
     </div>
-    <div className="scale"><span>Còn sống</span><span>{(elapsed / 1000).toFixed(1).replace('.', ',')} giây</span><span>Chín tới</span></div>
+    <div className="scale"><span>Còn sống</span><span>{(elapsed / 1000).toFixed(1).replace('.', ',')} giây</span><span>Nhão</span></div>
   </div>
 }
 
@@ -90,45 +88,35 @@ function OrderChannel({ delivery }: { delivery: boolean }) {
 }
 
 function NoodlePicker({ delivery }: { delivery: boolean }) {
-  const { mode, phase, guestIndex, practice, startShift, reviews, debts, hint } = useCooking()
+  const { mode, phase, day, guestIndex, orders, stock, clean, deadline, practice, startShift, soldOut, reviews, debts, hint } = useCooking()
   const inShift = mode === 'shift'
-  const canSwitch = !inShift || (phase === 'ordering' && guestIndex === 0)
+  const canSwitch = !inShift || (phase === 'ordering' && guestIndex === 0 && deadline === null)
+  const gone = inShift && phase === 'ordering' && !!stock && !available(stock, orders[guestIndex])
   return <section className="cookbook service-menu">
     <div className="service-menu__heading">
-      <h2>Chọn sợi</h2>
+      <h2>{gone ? 'Hết nguyên liệu' : 'Chọn sợi'}</h2>
       {inShift && <OrderChannel delivery={delivery} />}
     </div>
-    <p role="status">{hint || 'Chạm một khay trên quầy để trụng.'}</p>
+    <p role="status">{hint || (gone ? 'Kho không đủ để nấu món khách gọi.'
+      : inShift && !clean ? 'Hết tô sạch! Bấm bồn rửa chén trước đã.' : 'Chạm mì, hủ tiếu hoặc bún trên quầy để trụng.')}</p>
+    {gone && <button type="button" className="primary" onClick={soldOut}>Báo khách hết món</button>}
     {canSwitch && <div className="practice-option">
       <button type="button" className="restart service-switch" onClick={inShift ? practice : startShift}>
         {inShift ? 'Nấu tự do' : 'Vào ca phục vụ'}
       </button>
       {inShift && reviews.length > 0 && <ReviewButton />}
       {inShift && debts.length > 0 && <DebtButton />}
-      <p>Nấu thử không ảnh hưởng tiền quán.</p>
+      <p>{inShift ? `Ngày ${day} có ${orders.length} khách. Nấu thử không ảnh hưởng tiền quán.` : 'Nấu thử không ảnh hưởng tiền quán.'}</p>
     </div>}
   </section>
 }
 
 function Garnish({ delivery }: { delivery: boolean }) {
-  const { mode, day, orders, guestIndex, shelf, added, hint, browse, remove, restart } = useCooking()
+  const { mode, added, hint, messy, remove, restart } = useCooking()
   const inShift = mode === 'shift'
-  const needs = orders[guestIndex].needs
-  const helping = inShift && day <= hintDays
   return <section className="cookbook kitchen">
-    <div className="shelf-tabs" role="group" aria-label="Nhóm nguyên liệu">
-      {shelfKeys.map(id => {
-        const { name, icon, items } = shelves[id]
-        const missing = helping ? items.filter(item => countOf(added, item) < (needs[item] ?? 0)).length : 0
-        return <button type="button" key={id} aria-pressed={shelf === id} onClick={() => browse(id)}
-          aria-label={name + (missing ? `, còn thiếu ${missing} món` : '')}>
-          <FoodIcon item={icon} />
-          <span>{name}</span>
-          {missing > 0 && <b>{missing}</b>}
-        </button>
-      })}
-    </div>
-    <p role="status">{hint || (added.length ? 'Chạm món trong tô để bớt.' : 'Chạm khay để thêm vào tô.')}</p>
+    <p role="status">{hint || (messy ? 'Quầy đang bẩn, lau đi kẻo khách chê.'
+      : added.length ? 'Chạm món dưới đây để bớt.' : 'Chạm khay trên quầy để thêm vào tô.')}</p>
     <div className="bowl-slots" role="group" aria-label="Món trong tô">
       {Array.from({ length: bowlSlots }, (_, i) => {
         const item = added[i]
@@ -237,13 +225,33 @@ function TroubleChoices() {
   </section>
 }
 
+// A wrong bowl is lost either way. The owner decides whether the guest is lost too.
+function WrongDish() {
+  const s = useCooking()
+  const waste = money(bowlCost(s.noodle, s.added, s.slices))
+  const possible = canRemake(s)
+  const amend = (choice: 'leave' | 'remake') => s.amend(choice, performance.now())
+  return <section className="cookbook trouble" aria-labelledby="wrong-title">
+    <h2 id="wrong-title">Sai món rồi!</h2>
+    <button type="button" data-choice="leave" onClick={() => amend('leave')}>
+      <strong>Để khách bỏ đi</strong>
+      <span>Mất khách, mất sao, lỗ tô {waste}</span>
+    </button>
+    <button type="button" data-choice="remake" disabled={!possible} onClick={() => amend('remake')}>
+      <strong>Làm lại tô mới</strong>
+      <span>{possible ? `Lỗ tô sai ${waste}, khách vui vẻ, không mất sao` : 'Không đủ nguyên liệu để nấu lại'}</span>
+    </button>
+  </section>
+}
+
 function OrderSettled() {
   const { results, guestIndex, orders, nextGuest } = useCooking()
   const line = results[results.length - 1]
   return <section className="cookbook result service-result">
-    {line.noodle && line.outcome !== 'missed' && <Bowl noodle={line.noodle} added={line.added} />}
+    {line.noodle && line.outcome !== 'missed' &&
+      <Bowl noodle={line.noodle} added={line.added} slices={line.slices} sauces={line.sauces} />}
     <div>
-      <h2 role="status" data-outcome={line.outcome}>{outcomeLabels[line.outcome]}</h2>
+      <h2 role="status" data-outcome={line.outcome} data-lost={isLost(line.outcome)}>{outcomeLabels[line.outcome]}</h2>
       <p>{line.dish}</p>
     </div>
     <dl className="order-settlement">
@@ -253,11 +261,12 @@ function OrderSettled() {
       {line.repaid > 0 && <div><dt>Thu nợ cũ</dt><dd>{money(line.repaid)}</dd></div>}
       {line.tip > 0 && <div><dt>Tiền boa</dt><dd>{money(line.tip)}</dd></div>}
       <div><dt>Nguyên liệu</dt><dd>Đã mua</dd></div>
+      {line.lost > 0 && <div className="order-settlement__lost"><dt>Lỗ nguyên liệu (đã mua)</dt><dd data-testid="lost">{money(line.lost)}</dd></div>}
       <div className="order-settlement__net" data-negative={line.net < 0}>
         <dt>Thu tại quầy</dt><dd data-testid="order-net">{money(line.net)}</dd>
       </div>
     </dl>
-    <button type="button" className="primary" onClick={nextGuest}>
+    <button type="button" className="primary" onClick={() => nextGuest(performance.now())}>
       {guestIndex === orders.length - 1 ? 'Xem kết quả' : 'Khách tiếp theo'}
     </button>
   </section>
@@ -268,16 +277,17 @@ export function Cooking() {
   const { step, startedAt, mode, phase, deadline } = s
   const inShift = mode === 'shift'
   const delivery = inShift && isDelivery({ id: s.orders[s.guestIndex].guestId })
+  const staffed = staffIds.some(id => s.staff[id] !== undefined)
   useEffect(() => {
-    if (step !== 'boiling' && step !== 'pouring') return
-    const deadline = startedAt + (step === 'boiling' ? blanch.limit : pourDuration)
-    const timer = window.setTimeout(() => useCooking.getState().tick(Math.max(deadline, performance.now())),
-      Math.max(0, deadline - performance.now()))
+    if (step !== 'pouring') return
+    const end = startedAt + pourDuration
+    const timer = window.setTimeout(() => useCooking.getState().tick(Math.max(end, performance.now())),
+      Math.max(0, end - performance.now()))
     return () => window.clearTimeout(timer)
   }, [step, startedAt])
 
   useEffect(() => {
-    if (mode !== 'shift' || phase !== 'cooking' || deadline === null) return
+    if (mode !== 'shift' || deadline === null) return
 
     let timer: number
     const expire = () => {
@@ -290,32 +300,38 @@ export function Cooking() {
     }
     timer = window.setTimeout(expire, Math.max(0, Math.ceil(deadline - performance.now())))
     return () => window.clearTimeout(timer)
-  }, [mode, phase, deadline])
+  }, [mode, deadline])
+
+  useEffect(() => {
+    if (!staffed) return
+    const timer = window.setInterval(() => useCooking.getState().assist(performance.now()), 300)
+    return () => window.clearInterval(timer)
+  }, [staffed])
 
   if (inShift && phase === 'summary') return <DailyReport />
   if (inShift && phase === 'trouble') return <TroubleChoices />
+  if (inShift && phase === 'wrong') return <WrongDish />
   if (inShift && phase === 'reaction') return <OrderSettled />
   if (step === 'menu') return <NoodlePicker delivery={delivery} />
   if (step === 'garnish') return <Garnish delivery={delivery} />
   if (step === 'packing') return <Packing packed={s.packed} pack={s.pack} restart={s.restart} />
   if (step === 'served') return <section className="cookbook result" role="status">
-    <Bowl noodle={s.noodle ?? 'mi'} added={s.added} />
+    <Bowl noodle={s.noodle ?? 'mi'} added={s.added} slices={s.slices} sauces={s.sauces} />
     <h2>Món của bạn đây!</h2>
-    <p>{s.perfect ? 'Sợi vừa chín tới, dai ngon!' : 'Tô mì nóng hổi, mèo cũng thèm!'}</p>
+    <p>{s.cooked === 'perfect' ? 'Sợi vừa chín tới, dai ngon!' : liftedHints[s.cooked]}</p>
     <button type="button" className="primary" onClick={act}>Nấu tô tiếp theo</button>
   </section>
 
   return <section className="cookbook cooking">
     <div className="instruction">
-      {step === 'boiling' && <BlanchMeter startedAt={startedAt} hint={s.hint} />}
-      {step === 'overdone' && <p role="alert"><b>Ôi, sợi thành cháo rồi!</b><br/>Thử lại và vớt khi kim tới ngôi sao.</p>}
+      {step === 'boiling' && <BlanchMeter startedAt={startedAt} />}
       {(step === 'drained' || step === 'pouring') && <p role="status">
-        {s.perfect ? 'Vớt chuẩn! Sợi vừa chín tới.' : 'Đã vớt sợi ra tô.'}<br/>
-        {step === 'drained' ? 'Chạm vào tô để chan nước dùng.' : 'Nước dùng đang được chan vào tô.'}
+        {liftedHints[s.cooked]}<br/>
+        {step === 'drained' ? 'Chạm vào tô hoặc vá múc canh để chan nước dùng.' : 'Nước dùng đang được chan vào tô.'}
       </p>}
     </div>
     <button type="button" className="primary" disabled={step === 'pouring'} onClick={act}>
-      {step === 'boiling' ? 'Vớt sợi' : step === 'overdone' ? 'Trụng lại' : step === 'drained' ? 'Chan nước dùng' : 'Đang chan nước…'}
+      {step === 'boiling' ? 'Vớt sợi' : step === 'drained' ? 'Chan nước dùng' : 'Đang chan nước…'}
     </button>
   </section>
 }

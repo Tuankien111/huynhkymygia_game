@@ -171,6 +171,26 @@ const looks: Record<Guest['id'], Look> = {
       </g>
     </>,
   },
+  star: {
+    hair: '#5a2440',
+    shirt: '#d9b8ff',
+    behind: <>
+      <path d="M12 60Q2 118 24 126L104 126Q126 118 116 60Z" fill="#5a2440"/>
+      <path d="M64-6l3 7 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z" fill="#ffd94d" strokeWidth="2"/>
+    </>,
+    front: <>
+      <path d="M15 72Q4 14 64 12Q124 14 113 72Q104 58 98 42Q74 50 58 34Q46 50 28 50Q24 62 15 72Z" fill="#5a2440"/>
+      <path d="M30 28Q44 18 60 21" fill="none" stroke="#a2577f" strokeWidth="5"/>
+      <path d="M94 26l3 6 7 1-5 5 1 7-6-4-6 4 1-7-5-5 7-1Z" fill="#ff6d9a" strokeWidth="2"/>
+    </>,
+    over: <>
+      <path d="M26 58H58Q58 78 42 78T26 58ZM70 58H102Q102 78 86 78T70 58Z" fill="#3a2b45"/>
+      <path d="M58 61Q64 57 70 61M32 63l8-1M76 63l8-1" fill="none" stroke="#fff" strokeWidth="3"/>
+      <path d="M58 61Q64 57 70 61" fill="none" strokeWidth="3"/>
+      <circle cx="17" cy="86" r="4.5" fill="#ffe06b" strokeWidth="2"/><circle cx="111" cy="86" r="4.5" fill="#ffe06b" strokeWidth="2"/>
+      <path d="M40 107Q64 126 88 107" fill="none" stroke="#fffaf0" strokeWidth="6" strokeDasharray="1 8"/>
+    </>,
+  },
 }
 
 export function CustomerPortrait({ guest, mood }: PortraitProps) {

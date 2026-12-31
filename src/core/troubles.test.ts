@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { totalDebt } from './accounts'
-import { blanch, pourDuration, troubleContext, useCooking } from './cooking'
+import { pourDuration, troubleContext, useCooking } from './cooking'
 import { guestById, type Guest } from './customers'
-import { orderPrice, type Order } from './orders'
-import { perfectTip } from './pricing'
-import { cook, neededItems, resetKitchen, serve } from './testKitchen'
+import { doneness } from './doneness'
+import { patienceFor } from './levels'
+import type { Order } from './orders'
+import { orderPrice, perfectTip } from './pricing'
+import { addPortion, cook, handOver, neededItems, resetKitchen, serve } from './testKitchen'
 import { describeTrouble, extraTimeMs, haggle, isTroublemaker, repayBonus, repayChance, troublemakers, viralBonus, type ChoiceId } from './troubles'
 
 const get = useCooking.getState
@@ -12,7 +14,8 @@ const last = () => get().results[get().results.length - 1]
 const visit = (guestId: Guest['id']): Order =>
   ({ guestId, dish: 'Mì trứng', request: '', noodle: 'mi', needs: { egg: 1, greens: 1 }, without: [], trouble: isTroublemaker(guestId) })
 const price = orderPrice(visit('teo'))
-const cost = 12_000
+const cost = 9_000
+const patience = (id: Guest['id']) => patienceFor(guestById(id), 1)
 
 function welcome(...ids: Guest['id'][]) {
   resetKitchen()
@@ -63,16 +66,18 @@ describe('scenes after the meal', () => {
     welcome('tien')
     const now = serve(0) + 40_000
     get().decide('tien-remake', now)
-    expect(get()).toMatchObject({ phase: 'cooking', step: 'menu', wasted: cost, deadline: now + guestById('tien').patienceMs })
+    expect(get()).toMatchObject({ phase: 'cooking', step: 'menu', wasted: cost, deadline: now + patience('tien') })
     serve(now)
     expect(last()).toMatchObject({ outcome: 'perfect', choice: 'tien-remake', sale: price, tip: perfectTip, cost: 2 * cost })
     expect(get()).toMatchObject({ phase: 'reaction', served: 1 })
   })
 
-  it('takes the blame when the bowl for Tiến really is wrong', () => {
+  it('has no scene to make when the bowl really is wrong', () => {
     welcome('tien')
     serve(0, ['shrimp'])
-    expect(last()).toMatchObject({ outcome: 'wrong', choice: null, sale: price / 2 })
+    expect(get()).toMatchObject({ phase: 'wrong', troubled: false })
+    get().decide('tien-remake', 0)
+    expect(get().phase).toBe('wrong')
   })
 
   it('lets a guest who behaves pay normally', () => {
@@ -132,8 +137,8 @@ describe('the debt book', () => {
 })
 
 describe('Bé Na', () => {
-  const ready = blanch.perfectFrom + pourDuration
-  const left = guestById('na').patienceMs - ready
+  const ready = doneness.perfectFrom + pourDuration
+  const left = patience('na') - ready
 
   it('stops the clock and keeps the pot when she changes her mind', () => {
     welcome('na')
@@ -141,16 +146,15 @@ describe('Bé Na', () => {
     const { wish } = get()
     expect(get()).toMatchObject({ phase: 'trouble', step: 'garnish', deadline: null, pausedMs: left })
     get().add('egg')
-    get().browse('sea')
     get().act(ready)
     get().tick(500_000)
-    expect(get()).toMatchObject({ phase: 'trouble', added: [], shelf: 'meat' })
+    expect(get()).toMatchObject({ phase: 'trouble', added: [] })
 
     get().decide('na-change', 500_000)
     expect(get()).toMatchObject({ phase: 'cooking', step: 'garnish', noodle: 'mi', deadline: 500_000 + left + extraTimeMs })
     expect(get().orders[0]).toBe(wish)
-    for (const item of neededItems(wish!)) get().add(item)
-    get().act(500_001)
+    for (const item of neededItems(wish!)) addPortion(item)
+    handOver(500_001)
     expect(last()).toMatchObject({ outcome: 'perfect', dish: wish!.dish, choice: 'na-change', sale: orderPrice(wish!) })
   })
 
@@ -177,7 +181,7 @@ describe('Bé Na', () => {
 it('offers every troublemaker two or three choices of their own', () => {
   for (const id of troublemakers) {
     welcome(id)
-    const { choices } = describeTrouble(id, troubleContext({ ...get(), noodle: 'mi', added: ['egg', 'greens'], perfect: true }))
+    const { choices } = describeTrouble(id, troubleContext({ ...get(), noodle: 'mi', added: ['egg', 'greens'], cooked: 'perfect' }))
     expect(choices.length).toBeGreaterThan(1)
     expect(choices.length).toBeLessThan(4)
     for (const choice of choices) expect(choice.id.startsWith(id + '-')).toBe(true)

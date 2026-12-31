@@ -235,7 +235,7 @@ export const troubleComments: Record<Troublemaker, Record<ReviewTone, readonly R
       'Mình ăn thử mười hai lần cho chắc. Tạm ổn.',
       'Nội dung tốt, phần nhìn cần thêm kim tuyến.',
       'Ngon mà mèo giành hết khung hình của mình.',
-      ['Chanh hơi chua, mặt mình nhăn trong ảnh bìa.', 'lime'],
+      ['Chanh hơi chua, mặt mình nhăn trong ảnh bìa.', 'chili'],
     ],
     bad: [
       'BÓC PHỐT! Quán này… ngon. Nhưng tiêu đề phải vậy.',

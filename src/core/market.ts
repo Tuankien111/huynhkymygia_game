@@ -1,16 +1,16 @@
-import { dishes, ingredientNames, noodles, type Ingredient, type Topping } from './menu'
-import { guests, type Guest } from './customers'
+import type { Guest } from './customers'
+import { dishes, ingredientNames, noodles, type Dish, type Ingredient, type Topping } from './menu'
 import { placeOrder, type Order } from './orders'
 import { bowlBase, toppingPrices } from './pricing'
-import { isTroublemaker } from './troubles'
 
 export type Stock = Partial<Record<Ingredient, number>>
 export const items = Object.keys(ingredientNames) as Ingredient[]
+export const stockLimit = 999
 export const price = (item: Ingredient) => item in noodles ? bowlBase.cost : toppingPrices[item as Topping].cost
-// The shop cannot send more to the market than it owns, or less than it has already spent there.
-export const fitsBudget = (amount: number, owned: number, spent: number) =>
-  Number.isSafeInteger(amount) && amount >= spent && amount <= Math.max(owned, 0)
 export const odds = (total: number, bid: number) => bid >= total ? 1 : bid * 4 >= total * 3 ? .5 : 0
+const costOf = (dish: Dish) => [dish.noodle, ...dish.needs].reduce((total, item) => total + price(item), 0)
+export const cheapestBowl = Math.min(...dishes.map(costOf))
+
 export function adjust(stock: Stock, item: Ingredient, delta: number): Stock {
   return { ...stock, [item]: (stock[item] ?? 0) + delta }
 }
@@ -22,7 +22,7 @@ export function available(stock: Stock, order: Order, includeBase = true) {
 // Reserve complete recipes first. Custom requests can only use surplus.
 export function plan(stock: Stock) {
   const left = { ...stock }
-  const menu: typeof dishes[number][] = []
+  const menu: Dish[] = []
   const recipes = [...dishes].sort((a,b) => a.needs.length - b.needs.length)
   for (;;) {
     let found = false
@@ -40,19 +40,26 @@ export function plan(stock: Stock) {
   }
 }
 
-export function marketOrders(stock: Stock, day: number, offset = 0) {
+const drawOne = <T>(from: T[], random: () => number) => from.splice(Math.floor(random() * from.length), 1)[0]
+
+// Guests order what the pantry can still cook. Once it runs dry the rest order something that is sold out.
+export function marketOrders(
+  stock: Stock, day: number, guests: readonly Guest[], first = true, random: () => number = Math.random,
+): Order[] {
   const { menu, left } = plan(stock)
-  let pool: Guest[] = []
-  return menu.map((dish, index) => {
-    if (!pool.length) pool = [...guests]
-    const first = day === 1 && !index && !offset
-    const candidates = first ? pool.filter(g => !isTroublemaker(g.id)) : pool
-    const guest = candidates[Math.floor(Math.random() * candidates.length)]
-    pool = pool.filter(g => g !== guest)
-    const order = placeOrder(guest, dish, Math.random, first)
+  const cooked = guests.slice(0, menu.length).map(() => drawOne(menu, random))
+  // What nobody ordered is free for special requests.
+  for (const dish of menu) for (const item of [dish.noodle, ...dish.needs]) left[item] = (left[item] ?? 0) + 1
+
+  return guests.map((guest, index) => {
+    const dish = cooked[index]
+    if (!dish) return placeOrder(guest, dishes[Math.floor(random() * dishes.length)], random, true, day)
+    const order = placeOrder(guest, dish, random, first && day === 1 && !index, day)
     const extra = (Object.keys(order.needs) as Topping[]).find(i =>
       order.needs[i]! > (dish.needs.some(t => t === i) ? 1 : 0))
-    if (extra && !left[extra]) return { ...placeOrder(guest, dish, Math.random, true), trouble: order.trouble }
+    if (extra && !left[extra]) {
+      return { ...placeOrder(guest, dish, random, true, day), trouble: order.trouble, rush: order.rush }
+    }
     if (extra) left[extra]!--
     return order
   })

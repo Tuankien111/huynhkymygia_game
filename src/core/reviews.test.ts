@@ -2,9 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useCooking } from './cooking'
 import { guests, type Outcome } from './customers'
 import { dishes, type Ingredient } from './menu'
-import { aftermath, reviewComments, type ReviewLine } from './reviewComments'
+import { comebacks, quickReplies, toneOf, type ReplyTone } from './comebacks'
+import { aftermath, noodleComments, priceComments, reviewComments, type ReviewLine } from './reviewComments'
 import {
-  archive, averageStars, loadReviews, replyLimit, rollStars, saveReviews, starOdds, writeReview, type Review,
+  archive, averageStars, canReply, loadReviews, replyLimit, rollStars, saveReviews, starOdds, talkLimit, writeReview, type Review,
 } from './reviews'
 import { missOrder, resetKitchen, serve } from './testKitchen'
 import type { Attitude } from './troubles'
@@ -13,7 +14,7 @@ const get = useCooking.getState
 const outcomes = Object.keys(starOdds) as Outcome[]
 const text = (line: ReviewLine) => typeof line === 'string' ? line : line[0]
 const review = (id: number, stars: number): Review =>
-  ({ id, day: 1, guestId: 'mai', dish: 'Mì trứng', stars, comment: 'Ngon.', reply: '' })
+  ({ id, day: 1, guestId: 'mai', dish: 'Mì trứng', stars, comment: 'Ngon.', thread: [] })
 beforeEach(resetKitchen)
 
 describe('customer reviews', () => {
@@ -21,6 +22,8 @@ describe('customer reviews', () => {
     const all = [
       ...Object.values(reviewComments).flatMap(group => Object.values(group).flat().map(text)),
       ...Object.values(aftermath).flatMap(({ good, bad }) => [good, bad]),
+      ...Object.values(noodleComments).flatMap(({ raw, mushy }) => [...raw, ...mushy]),
+      ...priceComments,
     ]
     expect(all.length).toBeGreaterThan(350)
     expect(new Set(all).size).toBe(all.length)
@@ -31,16 +34,16 @@ describe('customer reviews', () => {
     }
   })
 
-  it('rolls every score for every outcome and favours good cooking', () => {
+  it('favours good cooking and never forgives a guest who walked out', () => {
     for (const outcome of outcomes) {
       expect(starOdds[outcome].reduce((a, b) => a + b)).toBe(100)
-      expect(new Set(Array.from({ length: 100 }, (_, i) => rollStars(outcome, () => i / 100))).size).toBe(5)
-      expect(rollStars(outcome, () => 1 - Number.EPSILON)).toBe(5)
+      const possible = starOdds[outcome].filter(chance => chance > 0).length
+      expect(new Set(Array.from({ length: 100 }, (_, i) => rollStars(outcome, () => i / 100))).size).toBe(possible)
     }
     const mean = (outcome: Outcome) => starOdds[outcome].reduce((sum, chance, i) => sum + chance * (i + 1), 0)
     expect(mean('perfect')).toBeGreaterThan(mean('served'))
-    expect(mean('served')).toBeGreaterThan(mean('wrong'))
-    expect(mean('wrong')).toBeGreaterThan(mean('missed'))
+    for (const bad of ['raw', 'mushy', 'missed', 'wrong'] as const) expect(mean('served')).toBeGreaterThan(mean(bad))
+    expect(starOdds.wrong.slice(2)).toEqual([0, 0, 0])
   })
 
   it('tilts the stars by attitude without removing any score', () => {
@@ -73,7 +76,7 @@ describe('customer reviews', () => {
     for (let i = 0; i < 1500; i++) {
       const guest = guests[i % guests.length]
       const dish = dishes[i % 7]
-      const outcome = outcomes[i % 3 + (i % 5 ? 0 : 1)]
+      const outcome = (['perfect', 'served', 'missed'] as const)[i % 3]
       const contents: Ingredient[] = [dish.noodle, ...dish.needs]
       const recent = history.filter(r => r.guestId === guest.id).slice(0, 5).map(r => r.comment)
       const next = writeReview(history, { guestId: guest.id, dish: dish.name, outcome, contents }, 1)
@@ -86,33 +89,62 @@ describe('customer reviews', () => {
     expect(history[0].id).toBe(1500)
   })
 
-  it('seals reviews until the day ends and then opens them one by one', () => {
+  it('complains about the noodles or a steep price when that is what went wrong', () => {
+    const served = { guestId: 'mai', dish: 'Mì trứng', contents: ['mi', 'egg', 'greens'] } as const
+    const low = () => .01
+    expect(noodleComments.mai.raw).toContain(writeReview([], { ...served, outcome: 'raw' }, 1, low).comment)
+    expect(noodleComments.mai.mushy).toContain(writeReview([], { ...served, outcome: 'mushy' }, 1, low).comment)
+    expect(priceComments).toContain(writeReview([], { ...served, outcome: 'served', steep: true }, 1, low).comment)
+  })
+
+  it('hides reviews during the day and shows all of them when it closes', () => {
     let now = serve(0)
     for (let i = 1; i < 5; i++) {
       expect(get().reviews).toEqual([])
       expect(get().sealed).toHaveLength(i)
-      get().openReview()
-      expect(get().opened).toBe(0)
       get().nextGuest()
       now = i === 3 ? missOrder(now + 1) : serve(now + 1)
     }
     get().nextGuest()
-    expect(get().sealed).toEqual([])
+    expect(get()).toMatchObject({ phase: 'summary', sealed: [] })
     expect(get().reviews.map(r => r.id)).toEqual([5, 4, 3, 2, 1])
     expect(get().reviews.map(r => r.dish).reverse()).toEqual(get().orders.map(order => order.dish))
-    for (let i = 0; i < 7; i++) get().openReview()
-    expect(get().opened).toBe(5)
   })
 
-  it('stores one reply per review without changing the guest or score', () => {
+  it('lets the guest answer back to every reply', () => {
     const [second, first] = [review(2, 1), review(1, 4)]
     useCooking.setState({ reviews: [second, first] })
-    get().respond(1, '  Xin lỗi cô!  ')
+    const thread = () => get().reviews[1].thread
+    get().respond(1, '  Mắc gì chê?  ')
     get().respond(1, '  ')
     get().respond(1, 'x'.repeat(replyLimit + 1))
-    expect(get().reviews).toEqual([second, { ...first, reply: 'Xin lỗi cô!' }])
-    get().respond(1, null)
-    expect(get().reviews).toEqual([second, first])
+    expect(thread()).toHaveLength(2)
+    expect(thread()[0]).toEqual({ from: 'owner', text: 'Mắc gì chê?' })
+    expect(comebacks.mai.sassy).toContain(thread()[1].text)
+
+    get().respond(1, 'Thì sao nè!')
+    expect(new Set(thread().map(({ text }) => text)).size).toBe(4)
+    get().revise(1, 'Dạ quán xin lỗi cô!')
+    expect(thread()).toHaveLength(4)
+    expect(comebacks.mai.sorry).toContain(thread()[3].text)
+    get().revise(1, null)
+    expect(thread()).toHaveLength(2)
+
+    for (let i = 0; i < 9; i++) get().respond(1, 'Alo ' + i)
+    expect(thread()).toHaveLength(talkLimit * 2)
+    expect(canReply(get().reviews[1])).toBe(false)
+    get().revise(1, 'Câu cuối nè')
+    expect(thread()).toHaveLength(talkLimit * 2)
+    expect(get().reviews[0]).toEqual(second)
+    expect(get().reviews[1]).toMatchObject({ stars: 4, comment: 'Ngon.' })
+  })
+
+  it('hears the tone of every suggested reply', () => {
+    for (const [tone, { lines }] of Object.entries(quickReplies)) for (const line of lines) expect(toneOf(line)).toBe(tone)
+    expect(toneOf('Quán mở cửa lúc sáu giờ')).toBe('plain')
+    for (const group of Object.values(comebacks)) for (const tone of ['sorry', 'thanks', 'sassy', 'plain'] as ReplyTone[]) {
+      expect(group[tone].length).toBeGreaterThan(1)
+    }
   })
 
   it('loads valid threads, keeps ones from the fixed menu and tolerates blocked storage', () => {
@@ -124,9 +156,12 @@ describe('customer reviews', () => {
       expect(loadReviews()).toEqual(reviews)
       raw = '[{"id":1,"day":1,"guestId":"tu","stars":4,"comment":"Giao ổn.","reply":"Cảm ơn chú"}]'
       expect(loadReviews()).toEqual([
-        { id: 1, day: 1, guestId: 'tu', dish: 'Mì xá xíu', stars: 4, comment: 'Giao ổn.', reply: 'Cảm ơn chú' },
+        {
+          id: 1, day: 1, guestId: 'tu', dish: 'Mì xá xíu', stars: 4, comment: 'Giao ổn.',
+          thread: [{ from: 'owner', text: 'Cảm ơn chú' }],
+        },
       ])
-      for (const bad of [{ guestId: 'unknown' }, { stars: 2.5 }, { stars: 6 }, { comment: '' }]) {
+      for (const bad of [{ guestId: 'unknown' }, { stars: 2.5 }, { stars: 6 }, { comment: '' }, { thread: [{ from: 'cat', text: 'Meo' }] }]) {
         raw = JSON.stringify([{ ...review(1, 3), ...bad }])
         expect(loadReviews()).toEqual([])
       }

@@ -26,7 +26,7 @@
 .debt-page tfoot :is(th, td) { border: 0; color: #b52b4b; font-size: 1.1rem; font-weight: 900 }
 .debt-page p { margin-top: .4rem; font-size: .88rem }
 
-@media (max-width: 42rem) and (orientation: portrait), (max-width: 29rem), (max-height: 36rem) {
+@media (max-width: 37rem), (max-height: 34rem) {
   .cookbook.trouble { gap: clamp(5px, 1.1svh, 10px) }
   .trouble h2 { font-size: 1.1rem }
   .trouble button { min-height: 44px; padding: .15rem .5rem; gap: 0 }

@@ -1,5 +1,5 @@
 import type { Guest, GuestMood } from './customers'
-import { ingredientNames, shelves, type Topping } from './menu'
+import { ingredientNames, mains, type Topping } from './menu'
 import type { Order } from './orders'
 import { money, toppingPrices } from './pricing'
 
@@ -17,7 +17,6 @@ export const troublemakers = ['teo', 'tien', 'loan', 'na', 'khoa'] as const
 export type Troublemaker = typeof troublemakers[number]
 export const isTroublemaker = (id: Guest['id']): id is Troublemaker => troublemakers.some(other => other === id)
 
-export const troubleChance = .8
 export const haggle = 5_000
 export const viralBonus = 60_000
 export const repayBonus = 10_000
@@ -39,7 +38,6 @@ export type Choice = { id: ChoiceId; label: string; detail: string }
 export type Trouble = { title: string; line: string; mood: GuestMood; choices: Choice[] }
 
 export function giftFor(order: Order): Topping {
-  const mains: readonly Topping[] = [...shelves.meat.items, ...shelves.sea.items]
   return mains.find(item => order.needs[item]) ?? 'egg'
 }
 
@@ -146,4 +144,17 @@ export function decideTrouble(
     case 'khoa-charge':
       return { next: 'settle', attitude: 'grumpy', sale, tip: 0, line: 'Quán không hiểu sức mạnh truyền thông rồi.' }
   }
+}
+
+// Said when the wrong bowl arrives. The owner lets the guest go or cooks another.
+export const angryLines: Record<Guest['id'], string> = {
+  mai: 'Trời đất, cô đâu có kêu tô này!',
+  tu: 'Mở hộp ra không phải món chú đặt!',
+  minh: 'Khoan, đây đâu phải món mình gọi.',
+  teo: 'Giỡn mặt hả? Tô này của ai đây!',
+  tien: 'Tô này sai so với phiếu. Em có bằng chứng!',
+  loan: 'Trời ơi, làm ăn gì mà đưa lộn món vậy con!',
+  na: 'Hu hu, hổng phải món của con!',
+  khoa: 'Sai món rồi! Máy mình đang quay đó nha!',
+  star: 'Xin lỗi, mình không gọi món này.',
 }

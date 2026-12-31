@@ -1,5 +1,5 @@
 .review-book {
-  width: min(94vw, 28rem);
+  width: min(94vw, 38rem);
   max-width: none;
   max-height: 92dvh;
   padding: 0;
@@ -39,9 +39,20 @@
 .review-thread h3 { margin: 0; font: bold 1.25rem var(--round) }
 .review-face { flex: 0 0 44px; height: 44px; overflow: hidden; border-radius: 50%; background: #f4d8a4 }
 .review-face > * { width: 100%; height: 100% }
-.review-stars { color: #e99222; margin: .4rem 0 .2rem; letter-spacing: .1em }
+.review-stars { margin-left: auto; color: #e08312; letter-spacing: .06em; white-space: nowrap }
+.review-comment { margin-top: .35rem }
+.guest-reply {
+  margin: .5rem 1.5rem 0 0;
+  padding: .5rem .7rem;
+  border-inline-start: 3px solid #d63c63;
+  border-radius: 0 .5rem .5rem 0;
+  background: #ffe6dd;
+}
+.guest-reply strong { font-size: .84rem }
+.quick-replies { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .4rem }
+.quick-replies button { min-height: 40px; padding: .2rem .9rem; border: 1.5px solid #417661; border-radius: 2rem; background: #fffefa; font-weight: 850 }
 .owner-reply {
-  margin-top: .75rem;
+  margin: .5rem 0 0 1.5rem;
   padding: .6rem;
   background: #dcf4e8;
   border-inline-start: 3px solid #417661;
@@ -65,7 +76,7 @@
 .reply-actions { justify-content: flex-end; gap: .25rem; flex-wrap: wrap }
 .reply-actions small { margin-right: auto }
 .reply-actions button, .reply-link {
-  min-height: 36px;
+  min-height: 40px;
   padding: .3rem .55rem;
   font-size: .85rem;
   font-weight: bold;
@@ -75,7 +86,7 @@
 .reply-actions .reply-submit { background: #1b5746; color: white }
 .reply-submit:disabled { opacity: .55 }
 .reply-link { background: #e1ebca; white-space: nowrap }
-.review-thread > .reply-link { margin-top: .5rem }
+.review-thread > .reply-actions { margin-top: .5rem }
 .book-link { margin-inline-start: .5rem }
 @media (max-height: 25rem) {
   .review-book { max-height: 97dvh }
@@ -85,7 +96,6 @@
   .review-thread { padding: .4rem; font-size: .9rem }
   .review-face { flex-basis: 34px; height: 34px }
   .review-thread h3 { display: inline; font-size: 1rem; margin-right: .4rem }
-  .review-stars { margin: .1rem 0 }
   .owner-reply { margin-top: .3rem; padding: .25rem .45rem }
   .owner-reply textarea { min-height: 3.65rem; height: 3.65rem }
 }

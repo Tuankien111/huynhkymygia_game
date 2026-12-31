@@ -103,7 +103,7 @@
   }
 }
 
-@media (max-width: 42rem) and (orientation: portrait), (max-width: 29rem), (max-height: 36rem) {
+@media (max-width: 37rem), (max-height: 34rem) {
   .cookbook.packing { gap: .4rem }
   .packing__item { padding: .15rem; font-size: .76rem }
   .packing-art { height: 3rem }

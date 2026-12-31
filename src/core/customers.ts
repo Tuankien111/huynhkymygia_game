@@ -1,4 +1,4 @@
-import type { Noodle, Topping } from './menu'
+import type { Noodle, Sauce, Slices, Topping } from './menu'
 import type { ChoiceId } from './troubles'
 
 export const guests = [
@@ -10,11 +10,17 @@ export const guests = [
   { id: 'loan', name: 'Dì Loan', patienceMs: 65000 },
   { id: 'na', name: 'Bé Na', patienceMs: 65000 },
   { id: 'khoa', name: 'Reviewer Khoa', patienceMs: 60000 },
+  { id: 'star', name: 'Minh tinh Mây Hồng', patienceMs: 70000 },
 ] as const satisfies ReadonlyArray<{ id: string; name: string; patienceMs: number }>
 
 export type Guest = typeof guests[number]
 export type GuestMood = 'waiting' | 'impatient' | 'happy' | 'sad'
-export type Outcome = 'perfect' | 'served' | 'wrong' | 'missed'
+// raw and mushy: the right dish on badly timed noodles. wrong: the guest left over a wrong bowl.
+export type Outcome = 'perfect' | 'served' | 'raw' | 'mushy' | 'wrong' | 'missed'
+export const isLost = (outcome: Outcome) => outcome === 'wrong' || outcome === 'missed'
+
+// Everyone but the celebrity, who only visits on set days.
+export const regulars: readonly Guest[] = guests.filter(({ id }) => id !== 'star')
 
 export function guestById(id: Guest['id']) {
   return guests.find(guest => guest.id === id)!
@@ -29,6 +35,8 @@ export type OrderResult = {
   dish: string
   noodle: Noodle | null
   added: readonly Topping[]
+  slices: Slices
+  sauces: readonly Sauce[]
   outcome: Outcome
   // What the owner chose when the guest made trouble.
   choice: ChoiceId | null
@@ -39,5 +47,7 @@ export type OrderResult = {
   // Old debts settled during this visit.
   repaid: number
   cost: number
+  // Value of discarded bowls and extra slices. Market shopping has already paid for them.
+  lost: number
   net: number
 }

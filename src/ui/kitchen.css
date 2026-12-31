@@ -1,40 +1,5 @@
 .food-icon { display: block; width: 100%; height: 100%; object-fit: contain; user-select: none }
 
-/* Trays drawn on the counter by the scene. */
-.trays { position: absolute; z-index: 2; inset: 81% 3% 0 }
-.trays button { position: absolute; top: 0; bottom: 2%; width: 30.5%; border-radius: 3cqw }
-.trays button:nth-child(1) { left: 1% }
-.trays button:nth-child(2) { left: 34.5% }
-.trays button:nth-child(3) { left: 67.5% }
-
-
-.tray-name {
-  position: absolute;
-  left: 50%;
-  bottom: 0;
-  translate: -50% 0;
-  padding: .05em .55em;
-  border: 1.5px solid var(--edge);
-  border-radius: 1em;
-  background: #fffdf1;
-  font-size: clamp(.66rem, 3.4cqw, .95rem);
-  font-weight: 900;
-  line-height: 1.3;
-  white-space: nowrap;
-}
-.tray-count {
-  position: absolute;
-  top: -4%;
-  right: -2%;
-  min-width: 1.7em;
-  border: 2px solid #fff;
-  border-radius: 1em;
-  background: var(--jade);
-  color: #fff;
-  font-size: clamp(.72rem, 3.6cqw, 1rem);
-  line-height: 1.4;
-}
-
 .ticket {
   display: flex;
   flex-wrap: wrap;
@@ -68,91 +33,19 @@
   line-height: 1.35;
 }
 
-.cookbook.kitchen { display: flex; flex-direction: column; justify-content: center; gap: .8rem }
-.shelf-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px }
-.shelf-tabs button {
-  position: relative;
-  display: grid;
-  justify-items: center;
-  align-content: center;
-  height: 5.2rem;
-  border: 2px solid #e3bd9d;
-  border-radius: .75rem;
-  background: #fffdfa;
-  font-size: .9rem;
-  font-weight: 900;
-  line-height: 1.15;
-  white-space: nowrap;
-}
-.shelf-tabs .food-icon { width: 2.6rem; height: 2.6rem }
-.shelf-tabs button[aria-pressed='true'] { border-color: #9e2949; background: #c92f55; color: #fff }
-.shelf-tabs button > b {
-  position: absolute;
-  top: -7px;
-  right: -5px;
-  min-width: 20px;
-  border: 2px solid var(--cream);
-  border-radius: 1em;
-  background: var(--jade);
-  color: #fff;
-  font-size: .72rem;
-  line-height: 16px;
-}
 .bowl-slots { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px }
-.bowl-slots > * { height: 3.4rem; padding: 2px; border: 2px dashed #dfb795; border-radius: .7rem }
+.bowl-slots > * { height: 2.9rem; padding: 2px; border: 2px dashed #dfb795; border-radius: .7rem }
 .bowl-slots button { border: 2px solid #dd9a76; background: #fff }
 .kitchen__actions { display: flex; gap: .5rem }
 .discard { flex: none; width: 48px; border: 2px solid #dd9a76; border-radius: .7rem; background: #fffdfa; color: #733b26 }
 .discard svg { display: block; width: 24px; margin: auto }
-.service-result [data-outcome='wrong'], .service-result [data-outcome='missed'] { color: #b52b4b }
+.service-result [data-lost='true'] { color: #b52b4b }
 
-.secret-review { display: grid; grid-template-columns: 2.2rem minmax(0, 1fr) 2.2rem; align-items: center; gap: .3rem }
-.secret-review__turn { height: 100%; min-height: 44px; border-radius: .5rem; background: #ffdfd0; font-size: 1.7rem; line-height: 1 }
-.secret-review__turn:disabled { opacity: .35 }
-.secret-review article {
-  display: grid;
-  grid-template-columns: 4.2rem minmax(0, 1fr);
-  align-items: center;
-  align-content: center;
-  gap: .3rem .6rem;
-  min-height: 7.4rem;
-  padding: .5rem .6rem;
-  border: 1.5px solid var(--report-rule);
-  border-radius: .6rem;
-  background: #fffaf1;
+@media (orientation: portrait) and (min-width: 37.01rem) {
+  .bowl-slots { grid-template-columns: repeat(3, minmax(0, 1fr)) }
 }
-.secret-review[data-sealed='true'] article { border-style: dashed; background: #ffeadf }
-.secret-review__heading { display: grid; justify-items: start; gap: .2rem; min-width: 0 }
-.secret-review__verdict { display: flex; align-items: center; justify-content: space-between; gap: .4rem; width: 100% }
-.secret-review h3 { margin: 0; color: #5e2b1c; font-size: 1.05em; line-height: 1.15 }
-.secret-review h3 small { color: #7d4937; font-size: .82em; font-weight: 700 }
-.secret-review__face:has(~ p) { grid-row: span 2 }
-.secret-review p { overflow-wrap: anywhere; line-height: 1.25 }
-.secret-review__open {
-  min-height: 40px;
-  padding-inline: 1rem;
-  border-radius: .6rem;
-  background: var(--report-jade);
-  color: #fff;
-  font-weight: 900;
+@media (max-width: 37rem), (max-height: 34rem) {
+  .bowl-slots { gap: 3px }
+  .bowl-slots > * { height: 2.2rem }
+  .discard { width: 40px }
 }
-.secret-review .reply-link { min-height: 32px; padding-block: .1rem }
-
-@media (max-width: 42rem) and (orientation: portrait), (max-width: 29rem), (max-height: 36rem) {
-  .cookbook.kitchen { justify-content: space-between; gap: 4px }
-  .cookbook.kitchen p { font-size: .8rem; line-height: 1.2 }
-  .shelf-tabs button { height: clamp(44px, 7.2svh, 3.9rem); font-size: .74rem }
-  .shelf-tabs .food-icon { width: clamp(1.45rem, 4svh, 2rem); height: clamp(1.45rem, 4svh, 2rem) }
-  .bowl-slots > * { height: clamp(44px, 6svh, 3.1rem) }
-  .kitchen .primary, .discard { min-height: 44px }
-  .secret-review { grid-template-columns: 2rem minmax(0, 1fr) 2rem }
-  .secret-review article { grid-template-columns: 2.9rem minmax(0, 1fr); min-height: 5.6rem; padding: .1rem .4rem; gap: 0 .4rem }
-  .secret-review__face:has(~ p) { grid-row: auto }
-  .secret-review p { grid-column: 1 / -1; line-height: 1.18 }
-  .secret-review__heading { gap: .1rem }
-}
-@media (max-height: 36rem) and (orientation: portrait) {
-  .cookbook.kitchen p { font-size: .72rem; line-height: 1.05 }
-}
-
-.trays button:disabled {background:#45211770;color:#76534a}

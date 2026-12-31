@@ -2,381 +2,440 @@ import assert from 'node:assert/strict'
 import { chromium, webkit } from 'playwright'
 import { preview } from 'vite'
 
-async function checkLayout(page, width, height) {
-  await page.setViewportSize({ width, height })
-  // The browser updates the layout and Phaser resizes its canvas on separate frames.
-  await page.waitForFunction(({ width, height }) => {
-    const canvas = document.querySelector('.game-stage canvas')
-    if (!canvas || innerWidth !== width || innerHeight !== height) return false
-    const stage = document.querySelector('.game-stage__host').getBoundingClientRect()
-    const rect = canvas.getBoundingClientRect()
-    return rect.width > 0 && rect.top >= 0 && rect.left >= 0 &&
-      rect.right <= width && rect.bottom <= height &&
-      Math.abs(rect.width * 1.25 - rect.height) < 2 &&
-      Math.abs(rect.width - stage.width) < 2 && Math.abs(rect.height - stage.height) < 2 &&
-      document.documentElement.scrollWidth <= width && document.documentElement.scrollHeight <= height
-  }, { width, height }, { timeout: 5000 })
-  assert.equal(await page.locator('canvas').count(), 1)
+const accounts = 'huynh-ky-my-gia:daily-accounts'
+const archive = 'huynh-ky-my-gia:reviews:v1'
+// The game is played on iPads and laptops. Phones only have to stay usable.
+const screens = {
+  laptop: [[1366, 768], [1440, 900], [1280, 680]],
+  ipad: [[1180, 820], [820, 1180], [1024, 700], [768, 954], [1366, 1024]],
+  phone: [[390, 844], [844, 390], [375, 667]],
 }
+const everything = [
+  'mi', 'hutieu', 'bun', 'egg', 'pork', 'loin', 'mince', 'shrimp', 'squid', 'kidney', 'fishball', 'wonton', 'wontonPork',
+  'greens', 'chives', 'sprouts', 'scallion', 'shallots', 'chili', 'pepper',
+]
+const pantry = count => Object.fromEntries(everything.map(item => [item, count]))
 
 const button = (page, name) => page.getByRole('button', { name, exact: true })
 const amount = async locator => Number((await locator.textContent()).replace(/[^\d-]/g, ''))
-const shelfOf = {
-  egg: 0, pork: 0, mince: 0, shrimp: 1, squid: 1, wonton: 1, greens: 2, chives: 2, sprouts: 2, shallots: 3, chili: 3, lime: 3,
+const cell = (page, item) => page.locator(`.counter [data-item="${item}"]`)
+const choice = (page, id) => page.locator(`[data-choice="${id}"]`)
+
+// Opens a fresh browser profile, with a saved shop when one is given.
+async function visit(browser, url, { size = [1180, 820], save, luck, clock = true } = {}) {
+  const context = await browser.newContext({ viewport: { width: size[0], height: size[1] }, hasTouch: true })
+  const page = await context.newPage()
+  const errors = []
+  page.on('pageerror', error => errors.push(error.message))
+  await page.addInitScript(({ accounts, save, luck }) => {
+    if (save && !localStorage.getItem(accounts)) {
+      localStorage.setItem(accounts, JSON.stringify({ version: 1, debts: [], ...save }))
+    }
+    if (luck !== undefined) {
+      window.luck = luck
+      Math.random = () => window.luck
+    }
+  }, { accounts, save, luck })
+  if (clock) await page.clock.install()
+  await page.goto(url, { waitUntil: 'networkidle' })
+  return { page, close: async () => {
+    assert.deepEqual(errors, [])
+    await context.close()
+  } }
 }
 
-// Nothing in the panel may be cut off and every tray must stay easy to tap.
-async function checkPanel(page) {
-  const problems = await page.evaluate(() => {
+// Everything must fit the window, and nothing may be cut off or too small to tap.
+async function checkLayout(page, [width, height], phone = false) {
+  await page.setViewportSize({ width, height })
+  await page.waitForFunction(({ width, height }) => {
+    const canvas = document.querySelector('.game-stage canvas')
+    if (!canvas || innerWidth !== width || innerHeight !== height) return false
+    const host = document.querySelector('.game-stage__host').getBoundingClientRect()
+    const rect = canvas.getBoundingClientRect()
+    return rect.width > 0 && Math.abs(rect.width * 1.25 - rect.height) < 2 &&
+      Math.abs(rect.width - host.width) < 2 && Math.abs(rect.height - host.height) < 2 &&
+      document.documentElement.scrollWidth <= width && document.documentElement.scrollHeight <= height
+  }, { width, height }, { timeout: 5000 })
+  const problems = await page.evaluate(({ width, height, phone }) => {
     const found = []
-    const panel = document.querySelector('.cookbook, .daily-report')
-    const box = panel.getBoundingClientRect()
-    if (panel.scrollHeight > panel.clientHeight + 1) found.push('panel content is clipped')
-    for (const node of panel.querySelectorAll('button, p, dd')) {
+    const least = phone ? 22 : 40
+    const boxes = {}
+    for (const name of ['game-header', 'game-stage', 'counter', 'cookbook', 'daily-report']) {
+      const node = document.querySelector('.' + name)
+      if (!node) continue
+      const box = boxes[name] = node.getBoundingClientRect()
+      if (box.left < 0 || box.top < 0 || box.right > width + 1 || box.bottom > height + 1) found.push(name + ' leaves the window')
+      if (!phone && node.scrollHeight > node.clientHeight + 1) found.push(name + ' is clipped')
+    }
+    const names = Object.keys(boxes)
+    for (const [i, a] of names.entries()) for (const b of names.slice(i + 1)) {
+      const [p, q] = [boxes[a], boxes[b]]
+      if (p.left < q.right - 1 && q.left < p.right - 1 && p.top < q.bottom - 1 && q.top < p.bottom - 1) found.push(`${a} covers ${b}`)
+    }
+    for (const node of document.querySelectorAll('.counter button, .bowl-slots button, .primary, .trouble button')) {
       const rect = node.getBoundingClientRect()
-      if (rect.width && (rect.bottom > box.bottom + 1 || rect.top < box.top - 8 || rect.right > box.right + 1)) {
-        found.push(node.className + ' ' + node.textContent + ' leaves the panel')
+      if (rect.width < least || rect.height < least) {
+        found.push(`${node.getAttribute('aria-label') ?? node.textContent} is ${Math.round(rect.width)}x${Math.round(rect.height)}`)
       }
     }
-    for (const node of document.querySelectorAll('.trays button, .shelf-tabs button, .bowl-slots button')) {
-      const rect = node.getBoundingClientRect()
-      if (rect.width < 40 || rect.height < 40) found.push(node.textContent + ' is too small')
+    if (!phone) for (const node of document.querySelectorAll('.counter .cell__name')) {
+      if (node.scrollWidth > node.clientWidth + 1) found.push(node.textContent + ' does not fit its tray')
     }
     return found
-  })
-  assert.deepEqual(problems, [])
+  }, { width, height, phone })
+  assert.deepEqual(problems, [], `${width}x${height}`)
 }
 
-async function boilNoodles(page, noodle) {
-  await button(page, noodle === 'mi' ? 'Trụng sợi mì' : noodle === 'bun' ? 'Trụng bún' : 'Trụng hủ tiếu').click()
-  await page.clock.fastForward(3650)
+async function boil(page, item, ms = 3700) {
+  await cell(page, item).click()
+  await page.clock.fastForward(ms)
   await button(page, 'Vớt sợi').click()
   await button(page, 'Chan nước dùng').click()
   await page.clock.fastForward(1000)
-  await page.locator('.bowl-slots, .trouble').waitFor()
+  await page.locator('.bowl-slots, .trouble').first().waitFor()
 }
 
-async function addItem(page, item) {
-  await page.locator('.shelf-tabs button').nth(shelfOf[item]).click()
-  assert.equal(await page.locator('.trays button').count(), 3)
-  await page.locator(`.trays [data-item="${item}"]`).click()
-}
+const ticket = page => page.locator('.ticket li').evaluateAll(nodes => nodes.map(({ dataset }) => ({ ...dataset })))
 
 // Orders are random, so the cook reads the picture ticket like a player does.
-async function cookTicket(page) {
-  await boilNoodles(page, await page.locator('.ticket li').first().getAttribute('data-item'))
-  // Bé Na may change her order while the noodles cook.
-  if (await scene(page).count()) await decide(page, 'na-change')
-  const lines = await page.locator('.ticket li').evaluateAll(nodes => nodes.map(node => ({ ...node.dataset })))
-  const needs = lines.slice(1)
-  for (const { item, count } of needs) for (let i = 0; i < Number(count); i++) await addItem(page, item)
+async function garnish(page) {
+  for (const { item, count } of (await ticket(page)).slice(1)) {
+    const meat = item === 'pork' || item === 'loin'
+    if (meat) await cell(page, item).click()
+    for (let i = 0; i < Number(count); i++) await (meat ? page.locator('.board') : cell(page, item)).click()
+  }
   assert.equal(await page.locator('.ticket [data-state="open"], .ticket [data-state="broken"]').count(), 0)
-}
-
-const scene = page => page.locator('.trouble')
-
-async function decide(page, choice) {
-  await page.locator(`[data-choice="${choice}"]`).click()
-  await scene(page).waitFor({ state: 'detached' })
 }
 
 async function handOver(page) {
   const pack = button(page, 'Đóng gói')
   if (!await pack.count()) return button(page, 'Phục vụ').click()
   await pack.click()
-  const handoff = button(page, 'Giao cho tài xế')
-  await checkPanel(page)
-  assert(await handoff.isDisabled())
+  assert(await button(page, 'Giao cho tài xế').isDisabled())
   await button(page, 'Gói nước dùng').click()
   await button(page, 'Gói mì').click()
-  await handoff.click()
+  await button(page, 'Giao cho tài xế').click()
 }
 
-async function shop(page) {
-  for (const name of ['Chú Ba Mì', 'Cu Tí', 'Bà Sáu Rau']) {
-    await button(page,name).click()
-    await button(page,'+5').click()
-    await button(page,'−').click()
-    await page.getByRole('button',{ name:/Mua đúng giá/ }).click()
-    await button(page,'Đóng').click()
-  }
-  await openMarketDay(page)
+const troubled = page => page.locator('.trouble').count()
+
+async function serveTicket(page) {
+  while (await page.locator('.sink:enabled').count()) await page.locator('.sink').click()
+  await boil(page, (await ticket(page))[0].item)
+  // Bé Na may change her order while the noodles cook.
+  if (await troubled(page)) await choice(page, 'na-change').click()
+  await garnish(page)
+  await handOver(page)
+  if (await troubled(page)) await page.locator('.trouble button').last().click()
+  await page.locator('[data-outcome]').waitFor()
 }
 
-// From day two the owner decides how much money goes to the market.
-async function checkPurse(page, owned) {
-  const dialog = page.getByRole('dialog', { name: 'Tiền đi chợ' })
-  const field = dialog.locator('input')
-  const go = dialog.locator('.deal')
-  assert.equal(await amount(page.getByTestId('owned')), owned)
-  for (const [width, height] of [[568, 320], [320, 568]]) {
-    await page.setViewportSize({ width, height })
-    const box = await dialog.boundingBox()
-    assert(box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height)
-    assert(await dialog.evaluate(node => node.scrollWidth <= node.clientWidth))
-  }
-  for (const bad of [String(owned + 1), '']) {
-    await field.fill(bad)
-    assert(await go.isDisabled())
-    await field.press('Enter')
-    assert.equal(await dialog.count(), 1)
-  }
-  await field.fill('20000')
-  await go.click()
+const next = page => page.getByRole('button', { name: /^(Khách tiếp theo|Xem kết quả)$/ }).click()
+
+async function openShop(page) {
+  await button(page, 'Về quán').click()
+  await page.getByRole('button', { name: /^Mở bán/ }).click()
+  await page.locator('.counter').waitFor()
+}
+
+// The first morning: 300,000₫, ten guests, and no question about how much money to take.
+async function checkMarket(browser, url) {
+  const { page, close } = await visit(browser, url)
   const board = page.locator('.market-map strong')
-  assert.equal(await amount(board), 20000)
-  await button(page, 'Chú Ba Mì').click()
-  await button(page, '+5').click()
-  assert(await page.getByRole('button', { name: /Mua đúng giá/ }).isDisabled())
-  await button(page, 'Đóng').click()
-  await button(page, 'Đổi số tiền mang theo').click()
-  await button(page, 'Mang hết').click()
-  await go.click()
-  assert.equal(await amount(board), owned)
+  const stall = async (name, goods) => {
+    await button(page, name).click()
+    for (const item of goods) {
+      await page.locator('.market-goods button').filter({ hasText: item }).first().click()
+      for (let i = 0; i < 4; i++) await button(page, '+').click()
+      await page.getByRole('button', { name: /Mua đúng giá/ }).click()
+    }
+    await button(page, 'Đóng').click()
+  }
+  assert.equal(await amount(board), 300000)
+  assert.match(await page.locator('.market-head').textContent(), /Màn 1 · 10 khách/)
+  assert.equal(await page.getByText(/mang theo/i).count(), 0)
+  await stall('Chú Ba Mì', ['Sợi mì', 'Hủ tiếu', 'Bún'])
+  assert.equal(await amount(board), 225000)
+  await stall('Bà Sáu Rau', ['Cải thìa', 'Giá', 'Hành ngò'])
+  await stall('Cu Tí', ['Trứng luộc'])
+  await button(page, 'Giỏ hàng').click()
+  const dialog = page.getByRole('dialog')
+  assert.match(await dialog.locator('.market-need').textContent(), /5\/10 tô.*Còn thiếu 5 tô/)
+  assert.equal(await dialog.getByText(/mang theo/i).count(), 0)
+  assert.equal(await dialog.locator('.menu-board li').count(), 15)
+  assert.equal(await amount(dialog.locator('[data-dish="Mì trứng"] [data-testid="price"]')), 30000)
+  assert.equal(await dialog.locator('[data-dish="Mì trứng"] [data-missing="true"]').count(), 0)
+  assert.equal(await dialog.locator('[data-dish="Mì xá xíu"] [data-missing="true"]').textContent(), 'Xá xíu')
+  // Prices are fixed on the first days.
+  assert.equal(await button(page, 'Tăng giá Mì trứng').count(), 0)
+  await dialog.getByRole('button', { name: 'Mở bán · 10 khách' }).click()
+  assert.match(await page.locator('.customer-bubble__heading').textContent(), /1\/10/)
+  for (const size of [...screens.laptop, ...screens.ipad]) await checkLayout(page, size)
+  await close()
 }
 
-async function openMarketDay(page) {
-  await button(page,'Về quán').click()
-  await page.getByRole('button',{name:/Mở bán/}).click()
-}
-
-async function checkPractice(page) {
+// A bowl from raw noodles to the sink, including a wrong dish both ways.
+async function checkKitchen(browser, url, size) {
+  const phone = screens.phone.includes(size)
+  const { page, close } = await visit(browser, url, { size, luck: .3, save: { day: 1, cash: 500000, stock: pantry(20) } })
+  const fits = () => checkLayout(page, size, phone)
+  const clean = () => amount(page.getByTestId('clean'))
+  await openShop(page)
+  await fits()
   await button(page, 'Nấu tự do').click()
-  await page.clock.install()
-  await boilNoodles(page, 'hutieu')
-  for (const item of ['shrimp', 'shrimp', 'chili', 'lime', 'egg', 'wonton', 'squid']) await addItem(page, item)
-  assert.equal(await page.locator('.bowl-slots button').count(), 6)
+  await boil(page, 'hutieu')
+  for (const item of ['shrimp', 'squid', 'chili', 'egg', 'wonton', 'kidney', 'fishball']) await cell(page, item).click()
   await page.getByText('Tô đầy rồi! Bớt một món trước nhé.').waitFor()
   await page.locator('.bowl-slots button').first().click()
   assert.equal(await page.locator('.bowl-slots button').count(), 5)
   await button(page, 'Hoàn thành').click()
   await button(page, 'Nấu tô tiếp theo').click()
-  assert.match(await page.locator('.day-hud').textContent(), /1 tô/)
   await button(page, 'Vào ca phục vụ').click()
-  await page.locator('.ticket').waitFor()
+
+  // Noodles may be lifted at once. Every slice goes in the bowl and cannot come back.
+  assert.equal(await clean(), 4)
+  await cell(page, (await ticket(page))[0].item).click()
+  await fits()
+  await page.clock.fastForward(400)
+  await button(page, 'Vá trụng: vớt sợi').click()
+  await page.getByText(/sợi còn sống/).waitFor()
+  await button(page, 'Vá múc canh: chan nước dùng').click()
+  await page.clock.fastForward(1000)
+  await cell(page, 'loin').click()
+  for (let i = 0; i < 4; i++) await page.locator('.board').click()
+  assert.match(await page.locator('.board').textContent(), /4 lát/)
+  assert.equal(await cell(page, 'loin').locator('.cell__stock').textContent(), '18')
+  await cell(page, 'satay').click()
+  assert.equal(await cell(page, 'satay').getAttribute('aria-pressed'), 'true')
+  await fits()
+
+  await button(page, 'Phục vụ').click()
+  await page.getByText('Sai món rồi!').waitFor()
+  await fits()
+  await choice(page, 'remake').click()
+  assert.equal(await clean(), 3)
+  assert.equal(await amount(page.getByTestId('dirty')), 1)
+  await fits()
+  await page.locator('.sink').click()
+  assert.equal(await clean(), 4)
+  await serveTicket(page)
+  assert.equal(await page.locator('[data-outcome]').textContent(), 'Đúng món, sợi chuẩn')
+  assert(await amount(page.getByTestId('lost')) > 0)
+  await fits()
+  await next(page)
+
+  await boil(page, (await ticket(page))[0].item)
+  if (await troubled(page)) await choice(page, 'na-change').click()
+  await handOver(page)
+  await choice(page, 'leave').click()
+  assert.equal(await page.locator('[data-outcome]').textContent(), 'Sai món, khách bỏ đi')
+  assert.equal(await amount(page.getByTestId('order-net')), 0)
+  await close()
 }
 
-// Any guest may make a scene on a random day. Answer without cooking again.
-async function settleScene(page) {
-  if (!await scene(page).count()) return
-  await checkPanel(page)
-  await page.locator('.trouble button').last().click()
-}
-
-// With every random roll at its top, day two brings all five troublemakers in a known order.
-async function checkTroubles(browser, url) {
-  const page = await browser.newPage({ viewport: { width: 320, height: 568 }, hasTouch: true })
-  const errors = []
-  page.on('pageerror', error => errors.push(error.message))
-  const meet = async (guest, choice) => {
-    assert.equal(await page.getByTestId('guest').getAttribute('data-guest'), guest)
-    for (const [width, height] of [[568, 320], [320, 568]]) {
-      await checkLayout(page, width, height)
-      await checkPanel(page)
-    }
-    await decide(page, choice)
-  }
-  const net = () => amount(page.getByTestId('order-net'))
-  const next = () => button(page, 'Khách tiếp theo').click()
-  try {
-    await page.addInitScript(() => {
-      window.luck = .99
-      Math.random = () => window.luck
-      if (!localStorage.length) localStorage.setItem('huynh-ky-my-gia:daily-accounts', '{"version":1,"day":2,"cash":100000,"stock":{"mi":6,"egg":1,"greens":10,"wonton":1,"chives":1,"shrimp":6,"squid":4}}')
-    })
-    await page.clock.install()
-    await page.goto(url, { waitUntil: 'networkidle' })
-
-    await checkPurse(page, 100000)
-    await openMarketDay(page)
-    await cookTicket(page)
-    await handOver(page)
-    await page.evaluate(() => { window.luck = 0 })
-    await meet('khoa', 'khoa-treat')
-    await page.evaluate(() => { window.luck = .99 })
-    assert.equal(await net(),60000)
-    await next()
-
-    const dish = page.locator('.customer-bubble p')
-    await boilNoodles(page, await page.locator('.ticket li').first().getAttribute('data-item'))
-    assert.equal(await page.locator('.trays').count(), 0)
-    await page.clock.fastForward(120000)
-    await meet('na', 'na-change')
-    assert.equal(await dish.textContent(), 'Mì hải sản')
-    // The clock stood still, so she is still waiting for the new dish.
-    await button(page, 'Phục vụ').click()
-    assert.equal(await page.locator('[data-outcome]').textContent(), 'Sai món')
-    await next()
-
-    await cookTicket(page)
-    await handOver(page)
-    await meet('loan', 'loan-gift')
-    await next()
-
-    await cookTicket(page)
-    await handOver(page)
-    await meet('tien', 'tien-remake')
-    await cookTicket(page)
-    await handOver(page)
-    assert.equal(await page.locator('[data-outcome]').textContent(), 'Đúng món, sợi chuẩn')
-    await next()
-
-    await cookTicket(page)
-    await handOver(page)
-    await meet('teo', 'teo-book')
-    assert.equal(await net(), 0)
-    await button(page, 'Xem kết quả').click()
-    const debt = await amount(page.getByTestId('debt'))
-    assert(debt > 0)
-    await checkPanel(page)
-    await button(page, 'Theo khách').click()
-    await checkPanel(page)
-    const cash = await amount(page.getByTestId('closing'))
-    await button(page, 'Sang ngày mới').click()
-
-    await page.reload({ waitUntil: 'networkidle' })
-    await checkPurse(page, cash)
-    await button(page, 'Sổ nợ').click()
-    assert.equal(await amount(page.getByTestId('debt-total')), debt)
-    await button(page, 'Đóng sổ').click()
-    assert.deepEqual(errors, [])
-  } finally {
-    await page.close()
-  }
-}
-
+// A whole day, its books, and the argument with the guests afterwards.
 async function checkDay(browser, url) {
-  const page = await browser.newPage({ viewport: { width: 320, height: 568 }, hasTouch: true })
-  const errors = []
-  page.on('pageerror', error => errors.push(error.message))
-  const both = async () => {
-    for (const [width, height] of [[568, 320], [320, 568]]) {
-      await checkLayout(page, width, height)
-      await checkPanel(page)
+  const stock = { ...pantry(0), mi: 4, egg: 4, greens: 4 }
+  const { page, close } = await visit(browser, url, { save: { day: 1, cash: 300000, stock } })
+  await page.evaluate(archive => localStorage.setItem(archive, JSON.stringify([
+    { id: 1, day: 1, guestId: 'mai', stars: 4, comment: 'Đánh giá từ bản trước.', reply: 'Lời đáp từ bản trước.' },
+  ])), archive)
+  await page.reload({ waitUntil: 'networkidle' })
+  await openShop(page)
+  let cash = 300000
+  let served = 0
+  for (let i = 0; i < 10; i++) {
+    await page.locator('.customer-bubble__heading').getByText(`${i + 1}/10`).waitFor()
+    const gone = button(page, 'Báo khách hết món')
+    if (await gone.count()) {
+      await gone.click()
+      assert.equal(await page.locator('[data-outcome]').textContent(), 'Lỡ đơn')
+    } else {
+      await serveTicket(page)
+      served++
     }
+    cash += await amount(page.getByTestId('order-net')) - (i === 9 ? 30000 : 0)
+    assert.equal(await amount(page.getByTestId('cash')), cash)
+    assert.match(await page.locator('.day-score').textContent(), /Sao bí mật/)
+    await next(page)
   }
-  try {
-    await page.clock.install()
-    // WebKit reports a page error if the reload below cancels the stall picture.
-    await page.goto(url, { waitUntil: 'networkidle' })
-    await page.evaluate(() => localStorage.setItem('huynh-ky-my-gia:reviews:v1', JSON.stringify([
-      { id: 1, day: 1, guestId: 'mai', stars: 4, comment: 'Đánh giá từ bản trước.', reply: '' },
-    ])))
-    await page.reload()
-    await shop(page)
-    let cash = 440000
-    const outcomes = ['Đúng món, sợi chuẩn', 'Sai món', 'Đúng món, sợi chuẩn', 'Lỡ đơn', 'Đúng món, sợi chuẩn']
-    for (const [i, outcome] of outcomes.entries()) {
-      await page.locator('.customer-bubble__heading').getByText(`${i + 1}/5`).waitFor()
-      if (i === 0) await both()
-      if (outcome === 'Lỡ đơn') {
-        await button(page, 'Trụng sợi mì').click()
-        await page.clock.fastForward(76000)
-      } else {
-        if (outcome === 'Sai món') await boilNoodles(page, await page.locator('.ticket li').first().getAttribute('data-item'))
-        else await cookTicket(page)
-        if (i === 0) await both()
-        await settleScene(page)
-        await handOver(page)
-        await settleScene(page)
-      }
-      assert.equal(await page.locator('[data-outcome]').textContent(), outcome, `order ${i + 1}`)
-      cash += await amount(page.getByTestId('order-net')) - (i === 4 ? 30000 : 0)
-      assert.equal(await amount(page.getByTestId('cash')), cash)
-      // The verdict stays secret until the day ends.
-      assert.match(await page.locator('.day-score').textContent(), /Sao bí mật/)
-      assert.equal(await page.locator('.game-shell').getByText('★').count(), 0)
-      if (i < 2) await both()
-      await button(page, i === 4 ? 'Xem kết quả' : 'Khách tiếp theo').click()
-    }
-    assert.equal(await amount(page.getByTestId('closing')), cash)
-    for (const name of ['Theo khách', 'Tổng kết', 'Đánh giá']) {
-      await button(page, name).click()
-      await both()
-    }
-    const stars = []
-    for (let i = 0; i < 5; i++) {
-      assert.equal(await page.getByTestId('average-stars').textContent(), '?')
-      await button(page, 'Mở đánh giá').click()
-      stars.push(Number.parseInt(await page.locator('.secret-review [role="img"]').getAttribute('aria-label')))
-      await both()
-      if (i < 4) await button(page, 'Đánh giá tiếp theo').click()
-    }
-    const average = (stars.reduce((a, b) => a + b) / 5).toFixed(1).replace('.', ',')
-    assert.equal(await page.getByTestId('average-stars').textContent(), average)
-    assert.match(await page.locator('.day-score').textContent(), new RegExp(average))
+  assert(served >= 3 && served <= 4, `served ${served}`)
+  assert.equal(await amount(page.getByTestId('closing')), cash)
+  for (const name of ['Theo khách', 'Đánh giá', 'Tổng kết']) {
+    await button(page, name).click()
+    for (const size of [[1366, 768], [820, 1180], [1180, 820]]) await checkLayout(page, size)
+  }
 
-    const comment = await page.locator('.secret-review p').textContent()
-    const dialog = page.getByRole('dialog')
-    await button(page, 'Trả lời').click()
-    assert.equal(await dialog.locator('.review-thread > p').textContent(), comment)
-    await dialog.locator('textarea').fill('   ')
-    assert(await button(page, 'Gửi trả lời').isDisabled())
-    await dialog.locator('textarea').fill('  Dạ, quán cảm ơn!  ')
-    await button(page, 'Gửi trả lời').click()
-    await button(page, 'Sửa').click()
-    await dialog.locator('textarea').fill('Quán ghi nhận góp ý.')
-    await button(page, 'Lưu thay đổi').click()
-    await button(page, 'Đóng sổ').click()
-    await button(page, 'Sang ngày mới').click()
-    await page.reload()
-    await page.getByText('Ngày 2',{exact:true}).waitFor()
-    await checkPurse(page, cash)
-    await page.getByRole('button', { name: /Sổ đánh giá/ }).click()
-    assert.equal(await dialog.locator('.review-thread').count(), 6)
-    await dialog.getByText('Ngày 1 · Mì trứng').first().waitFor()
-    assert.equal(await dialog.locator('.owner-reply p').textContent(), 'Quán ghi nhận góp ý.')
-    await button(page, 'Xóa').click()
-    await button(page, 'Xác nhận xóa').click()
-    await button(page, 'Đóng sổ').click()
-    await page.reload()
-    await page.getByRole('button', { name: /Sổ đánh giá/ }).click()
-    assert.equal(await dialog.locator('.owner-reply').count(), 0)
-    assert.deepEqual(errors, [])
-  } finally {
-    await page.close()
+  // Reviews are open already, all ten of them.
+  await button(page, 'Đánh giá').click()
+  assert.equal(await page.getByText('Mở đánh giá').count(), 0)
+  assert.equal(await page.locator('.daily-report .review-comment').count(), 10)
+  assert.match(await page.getByTestId('average-stars').textContent(), /^\d,\d$/)
+  const thread = page.locator('.daily-report .review-thread').first()
+  await thread.getByRole('button', { name: 'Trả lời', exact: true }).click()
+  assert(await thread.getByRole('button', { name: 'Gửi trả lời' }).isDisabled())
+  await thread.getByRole('button', { name: 'Trả treo' }).click()
+  const sass = await thread.locator('textarea').inputValue()
+  assert(sass.length > 10)
+  await thread.getByRole('button', { name: 'Gửi trả lời' }).click()
+  assert.equal(await thread.locator('.owner-reply p').textContent(), sass)
+  assert.equal(await thread.locator('.guest-reply p').textContent(), 'đang gõ…')
+  await page.clock.fastForward(1000)
+  await thread.getByText('đang gõ…').waitFor({ state: 'detached' })
+  const comeback = await thread.locator('.guest-reply p').textContent()
+  assert(comeback.length > 10)
+  await thread.getByRole('button', { name: 'Trả lời tiếp' }).click()
+  await thread.locator('textarea').fill('Dạ quán xin lỗi mà!')
+  await thread.getByRole('button', { name: 'Gửi trả lời' }).click()
+  await page.clock.fastForward(1000)
+  assert.equal(await thread.locator('.guest-reply').count(), 2)
+  await button(page, 'Sang ngày mới').click()
+
+  await page.reload({ waitUntil: 'networkidle' })
+  assert.match(await page.locator('.market-head').textContent(), /Màn 2 · 14 khách/)
+  assert.equal(await amount(page.locator('.market-map strong')), cash)
+  await page.getByRole('button', { name: /Sổ đánh giá/ }).click()
+  const dialog = page.getByRole('dialog')
+  assert.equal(await dialog.locator('.review-thread').count(), 11)
+  assert.equal(await dialog.getByText(comeback, { exact: true }).count(), 1)
+  const former = dialog.locator('.review-thread').last()
+  assert.equal(await former.locator('.owner-reply p').textContent(), 'Lời đáp từ bản trước.')
+  await former.getByRole('button', { name: 'Xóa', exact: true }).click()
+  await former.getByRole('button', { name: 'Xác nhận xóa' }).click()
+  assert.equal(await former.locator('.owner-reply').count(), 0)
+  await close()
+}
+
+// Each troublemaker in turn, on the busy days when the clock starts at the door.
+async function checkTroubles(browser, url) {
+  const save = { day: 11, cash: 900000, stock: pantry(60) }
+  const { page, close } = await visit(browser, url, { luck: .99, save })
+  await openShop(page)
+  // Nothing has been tapped yet, but the guest is already waiting.
+  await page.locator('.customer-patience').waitFor()
+  assert.equal(await button(page, 'Nấu tự do').count(), 0)
+  const answers = { khoa: 'khoa-charge', loan: 'loan-gift', tien: 'tien-argue', teo: 'teo-book' }
+  const met = new Set()
+  let owed = 0
+  for (let i = 0; i < 10; i++) {
+    const guest = await page.getByTestId('guest').getAttribute('data-guest')
+    while (await page.locator('.sink:enabled').count()) await page.locator('.sink').click()
+    await boil(page, (await ticket(page))[0].item)
+    if (await troubled(page)) {
+      // The clock stands still while the owner decides.
+      await page.clock.fastForward(120000)
+      await checkLayout(page, [1180, 820])
+      await choice(page, 'na-change').click()
+      met.add('na')
+    }
+    await garnish(page)
+    await handOver(page)
+    if (await troubled(page)) {
+      await checkLayout(page, i % 2 ? [820, 1180] : [1366, 768])
+      await choice(page, answers[guest]).click()
+      met.add(guest)
+    }
+    assert.match(await page.locator('[data-outcome]').textContent(), /^Đúng món/)
+    if (guest === 'teo') {
+      const debt = page.locator('.order-settlement').getByText('Ghi sổ nợ')
+      if (await debt.count()) owed = await amount(page.locator('.order-settlement dd').first())
+    }
+    if (guest === 'star') {
+      met.add('star')
+      assert.equal(await page.locator('.order-settlement').getByText('50.000').count(), 1)
+    }
+    await next(page)
   }
+  assert.deepEqual([...met].sort(), ['khoa', 'loan', 'na', 'star', 'teo', 'tien'])
+  assert(owed > 0)
+  // Leave a guest at the counter and they give up without a tap.
+  await page.clock.fastForward(120000)
+  assert.equal(await page.locator('[data-outcome]').textContent(), 'Lỡ đơn')
+  await close()
+}
+
+// What money buys: prices from day four, equipment at any time and staff from day fifty.
+async function checkShop(browser, url) {
+  const { page, close } = await visit(browser, url, { save: { day: 50, cash: 20000000, stock: pantry(90) } })
+  await button(page, 'Giỏ hàng').click()
+  const price = page.locator('[data-dish="Mì trứng"] [data-testid="price"]')
+  await button(page, 'Tăng giá Mì trứng').click()
+  await button(page, 'Tăng giá Mì trứng').click()
+  assert.equal(await amount(price), 32000)
+  await button(page, 'Đóng').click()
+  await button(page, 'Nâng cấp & nhân viên').click()
+  for (const name of ['Nồi inox hai đáy', 'Tô sứ vẽ tay viền vàng', 'Topping thượng hạng', 'Quầy sang gắn đèn']) {
+    await button(page, 'Mua ' + name).click()
+  }
+  for (const name of ['A', 'B', 'C']) await button(page, 'Thuê Nhân viên ' + name).click()
+  await button(page, 'Đóng').click()
+  const left = 20000000 - 3400000 - 8000000
+  assert.equal(await amount(page.locator('.market-map strong')), left)
+  await page.reload({ waitUntil: 'networkidle' })
+  assert.equal(await amount(page.locator('.market-map strong')), left)
+  await openShop(page)
+  assert.equal(await amount(page.getByTestId('clean')) >= 5, true)
+
+  // Nobody taps the noodles, the strainer or the toppings.
+  const run = async ms => { for (let i = 0; i < ms / 300; i++) await page.clock.runFor(300) }
+  await run(5400)
+  await button(page, 'Chan nước dùng').click()
+  await run(1200)
+  if (await troubled(page)) await choice(page, 'na-change').click()
+  await run(4500)
+  const lines = await ticket(page)
+  const sauces = ['fish', 'soy', 'hoisin', 'chiliSauce', 'satay']
+  assert.deepEqual(lines.filter(({ item, state }) => state === 'open' && !sauces.includes(item)), [])
+  await checkLayout(page, [1180, 820])
+  await close()
+}
+
+async function checkPhone(browser, url) {
+  for (const size of screens.phone) await checkKitchen(browser, url, size)
+}
+
+const checks = {
+  market: checkMarket,
+  laptop: (browser, url) => checkKitchen(browser, url, [1366, 768]),
+  ipadLandscape: (browser, url) => checkKitchen(browser, url, [1180, 820]),
+  ipadPortrait: (browser, url) => checkKitchen(browser, url, [820, 1180]),
+  phone: checkPhone,
+  day: checkDay,
+  troubles: checkTroubles,
+  shop: checkShop,
 }
 
 async function checkGame(engine, url) {
-  const browser = await engine.launch(process.env.EDGE && engine===chromium ? {channel:'msedge'} : {})
-  try {
-    const errors = []
-    for (const mobile of [true, false]) {
-      const page = await browser.newPage({
-        viewport: mobile ? { width: 390, height: 844 } : { width: 1366, height: 768 },
-        isMobile: mobile,
-        hasTouch: mobile,
-      })
-      page.on('pageerror', error => errors.push(error.message))
-      await page.goto(url)
-      await shop(page)
-      assert.equal(await page.locator('h1').textContent(), 'Huỳnh Ký Mỳ Gia')
-      assert.equal(await page.locator('.day-hud__value').textContent(), '1')
-      const sizes = mobile
-        ? [[390, 844], [844, 390], [390, 844], [320, 568], [568, 320], [375, 667], [480, 640], [390, 844]]
-        : [[1366, 768]]
-      for (const [width, height] of sizes) {
-        console.log(engine.name(), width, height)
-        await checkLayout(page, width, height)
-        await checkPanel(page)
+  const browser = await engine.launch(process.env.EDGE && engine === chromium ? { channel: 'msedge' } : {})
+  const waiting = Object.entries(checks).filter(([name]) => !process.argv[3] || name === process.argv[3])
+  const failures = []
+  // Each check has its own browser profile, so a few can run side by side.
+  const worker = async () => {
+    for (let job = waiting.shift(); job; job = waiting.shift()) {
+      const [name, check] = job
+      const start = Date.now()
+      try {
+        await check(browser, url)
+        console.log(`ok   ${engine.name()} ${name} ${((Date.now() - start) / 1000).toFixed(1)}s`)
+      } catch (error) {
+        failures.push(name)
+        console.error(`FAIL ${engine.name()} ${name}\n${error.stack}`)
       }
-      await checkPractice(page)
-      await page.close()
     }
-    await checkDay(browser, url)
-    await checkTroubles(browser, url)
-    assert.deepEqual(errors, [])
+  }
+  try {
+    await Promise.all([worker(), worker(), worker()])
   } finally {
     await browser.close()
   }
+  assert.deepEqual(failures, [], engine.name())
 }
 
-// Name one engine, such as "node tests/game-shell.mjs webkit", to run both side by side.
+// Name one engine, and optionally one check, such as "node tests/game-shell.mjs webkit day".
 const engines = [chromium, webkit].filter(engine => !process.argv[2] || engine.name() === process.argv[2])
 assert(engines.length, 'Choose chromium or webkit.')
 const target = process.env.GAME_TEST_URL
-const server = target ? null : await preview({ preview: { host: '127.0.0.1' } })
+const server = target ? null : await preview({ preview: { host: '127.0.0.1', port: 0 } })
 try {
   for (const engine of engines) await checkGame(engine, target || server.resolvedUrls.local[0])
 } finally {

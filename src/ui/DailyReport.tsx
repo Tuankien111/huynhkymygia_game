@@ -1,15 +1,15 @@
 import { useState } from 'react'
-import { statement, totalDebt } from '../core/accounts'
-import { useCooking } from '../core/cooking'
-import { guestById, type OrderResult } from '../core/customers'
+import { totalDebt } from '../core/accounts'
+import { closing, useCooking } from '../core/cooking'
+import { guestById, isLost, type OrderResult } from '../core/customers'
 import { money } from '../core/pricing'
 import { averageStars } from '../core/reviews'
+import { staffRoles } from '../core/shop'
 import { outcomeLabels } from './Cooking'
-import { CustomerPortrait } from './CustomerPortrait'
-import { moodFor, ReviewButton } from './ReviewBook'
+import { ReviewThread } from './ReviewBook'
 import './daily-report.css'
 
-const signedMoney = (amount: number) => (amount > 0 ? '+' : '') + money(amount)
+const signedMoney = (amount: number) => (amount > 0 ? '+' : '') + money(amount || 0)
 
 const ratingFormat = new Intl.NumberFormat('vi-VN', {
   minimumFractionDigits: 1,
@@ -41,7 +41,7 @@ function GuestOrders({ lines }: { lines: readonly OrderResult[] }) {
     <div className="daily-report__order" aria-live="polite">
       <div className="daily-report__order-heading">
         <h3>{line.dish}</h3>
-        <span className={line.outcome === 'missed' || line.outcome === 'wrong' ? 'daily-report__loss' : 'daily-report__gain'}>
+        <span className={isLost(line.outcome) ? 'daily-report__loss' : 'daily-report__gain'}>
           {outcomeLabels[line.outcome]}
         </span>
       </div>
@@ -51,54 +51,28 @@ function GuestOrders({ lines }: { lines: readonly OrderResult[] }) {
           : <div><dt>Tiền món</dt><dd>{money(line.sale)}</dd></div>}
         {line.repaid > 0 && <div><dt>Thu nợ</dt><dd>{money(line.repaid)}</dd></div>}
         <div><dt>Tiền boa</dt><dd>{money(line.tip)}</dd></div>
-        <div><dt>Nguyên liệu</dt><dd className="daily-report__loss">Đã mua</dd></div>
+        <div><dt>Lỗ nguyên liệu</dt><dd className={line.lost ? 'daily-report__loss' : ''}>{money(line.lost)}</dd></div>
         <div><dt>Thực thu</dt><dd>{signedMoney(line.net)}</dd></div>
       </dl>
     </div>
   </div>
 }
 
-function SecretReviews({ count }: { count: number }) {
-  const opened = useCooking(s => s.opened)
-  const openReview = useCooking(s => s.openReview)
+// Every review is on show as soon as the tab opens.
+function TodayReviews({ count }: { count: number }) {
   const archived = useCooking(s => s.reviews)
   // Stored newest first, read in the order the guests came.
   const reviews = archived.slice(0, count).reverse()
-  const [index, setIndex] = useState(0)
-  const review = reviews[index]
-  const guest = guestById(review.guestId)
-  const sealed = index >= opened
-
   return <div className="daily-report__reviews">
     <p className="daily-report__rating">
       <span>Điểm trung bình</span>
       <span className="daily-report__average">
         <span aria-hidden="true">★</span>
-        {' '}<b data-testid="average-stars">{opened === count ? ratingFormat.format(averageStars(reviews)) : '?'}</b> / 5
+        {' '}<b data-testid="average-stars">{ratingFormat.format(averageStars(reviews))}</b> / 5
       </span>
     </p>
-    <div className="secret-review" data-sealed={sealed}>
-      <button type="button" className="secret-review__turn" aria-label="Đánh giá trước"
-        disabled={index === 0} onClick={() => setIndex(index - 1)}>‹</button>
-      <article aria-live="polite">
-        <div className="secret-review__face" aria-hidden="true">
-          <CustomerPortrait guest={guest} mood={sealed ? 'waiting' : moodFor(review.stars)} />
-        </div>
-        <div className="secret-review__heading">
-          <h3>{guest.name} <small>{index + 1}/{count} · {review.dish}</small></h3>
-          {sealed
-            ? <button type="button" className="secret-review__open" onClick={openReview}>Mở đánh giá</button>
-            : <div className="secret-review__verdict">
-              <span className="daily-report__stars" role="img" aria-label={`${review.stars} trên 5 sao`}>
-                {'★'.repeat(review.stars)}{'☆'.repeat(5 - review.stars)}
-              </span>
-              <ReviewButton review={review} />
-            </div>}
-        </div>
-        {!sealed && <p>{review.comment}</p>}
-      </article>
-      <button type="button" className="secret-review__turn" aria-label="Đánh giá tiếp theo"
-        disabled={index === count - 1 || sealed} onClick={() => setIndex(index + 1)}>›</button>
+    <div className="daily-report__feed" tabIndex={0} role="group" aria-label="Đánh giá hôm nay">
+      {reviews.map(review => <ReviewThread key={review.id} review={review} />)}
     </div>
   </div>
 }
@@ -106,12 +80,12 @@ function SecretReviews({ count }: { count: number }) {
 export function DailyReport() {
   const [view, setView] = useState<(typeof reportViews)[number]['id']>('summary')
   const day = useCooking(s => s.day)
-  const cash = useCooking(s => s.cash)
+  const state = useCooking()
   const closeDay = useCooking(s => s.closeDay)
   const results = useCooking(s => s.results)
   const owed = totalDebt(useCooking(s => s.debts))
-  const report = statement(results, cash + useCooking(s => s.spent), results.length, useCooking(s => s.stock ? s.spent : undefined))
-  const missed = results.filter(line => line.outcome === 'missed').length
+  const { report, quit } = closing(state)
+  const missed = results.filter(line => isLost(line.outcome)).length
   const profitLabel = report.profit < 0 ? 'Lỗ ròng' : report.profit > 0 ? 'Lãi ròng' : 'Hòa vốn'
   const profitColor = report.profit < 0 ? 'daily-report__loss' : 'daily-report__gain'
 
@@ -123,7 +97,7 @@ export function DailyReport() {
       </div>
       <p className="daily-report__counts">
         <span>Phục vụ <b>{results.length - missed}</b></span>
-        <span className="daily-report__loss">Lỡ <b>{missed}</b></span>
+        <span className="daily-report__loss">Mất khách <b>{missed}</b></span>
       </p>
       <div className="daily-report__view-picker" role="group" aria-label="Nội dung chốt sổ">
         {reportViews.map(({ id, label }) => <button
@@ -138,13 +112,16 @@ export function DailyReport() {
     </header>
 
     {view === 'guests' && <GuestOrders lines={results} />}
-    {view === 'reviews' && <SecretReviews count={results.length} />}
+    {view === 'reviews' && <TodayReviews count={results.length} />}
     {view === 'summary' && <dl className="daily-report__ledger">
       <div className="daily-report__opening"><dt>Tiền đầu ngày</dt><dd>{money(report.opening)}</dd></div>
       <div><dt>Tiền bán</dt><dd className="daily-report__gain">{signedMoney(report.sales)}</dd></div>
       <div><dt>Tiền boa</dt><dd className="daily-report__gain">{signedMoney(report.tips)}</dd></div>
       <div><dt>Nguyên liệu</dt><dd className="daily-report__loss">{signedMoney(-report.ingredients)}</dd></div>
       <div><dt>Phí cố định</dt><dd className="daily-report__loss">{signedMoney(-report.overhead)}</dd></div>
+      {report.invested > 0 && <div><dt>Đầu tư quán</dt><dd className="daily-report__loss">{signedMoney(-report.invested)}</dd></div>}
+      {report.wages > 0 && <div><dt>Lương tháng</dt><dd className="daily-report__loss" data-testid="wages">{signedMoney(-report.wages)}</dd></div>}
+      {quit.length > 0 && <div className="daily-report__debt"><dt>Không đủ lương</dt><dd>{quit.map(id => staffRoles[id].name).join(', ')} nghỉ</dd></div>}
       {report.repaid > 0 && <div><dt>Thu nợ cũ</dt><dd className="daily-report__gain">{signedMoney(report.repaid)}</dd></div>}
       {owed > 0 && <div className="daily-report__debt"><dt>Tèo còn nợ</dt><dd data-testid="debt">{money(owed)}</dd></div>}
     </dl>}

@@ -1,0 +1,144 @@
+/* The cart, laid out like the owner's sketch: noodles on the left, sauces along the top,
+   trays in the middle, the board in front and the sink on the right. */
+.counter {
+  --gap: clamp(4px, .55vw, 8px);
+  grid-area: counter;
+  container-type: size;
+  display: grid;
+  grid-template-columns: 1.4fr 1.36fr 4.2fr 1.25fr;
+  grid-template-rows: .8fr .92fr .92fr 1.4fr;
+  grid-template-areas:
+    'mi sauces sauces rack'
+    'hutieu tools trays sink'
+    'bun tools trays sink'
+    'veg tools cuts sink';
+  gap: var(--gap);
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  padding: var(--gap);
+  border: 2px solid var(--edge);
+  border-radius: 1.2rem;
+  background: linear-gradient(#d9e0e6, #b9c4cd);
+  box-shadow: var(--lift);
+}
+.slot { display: grid; gap: var(--gap); min-width: 0; min-height: 0 }
+.slot--veg { grid-area: veg; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr }
+.slot--veg > :last-child { grid-column: 1 / -1 }
+.slot--sauces { grid-area: sauces; grid-template-columns: repeat(5, minmax(0, 1fr)) }
+.slot--tools { grid-area: tools; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 2.6fr }
+.slot--tools > :first-child { grid-column: 1 / -1 }
+.slot--trays { grid-area: trays; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: 1fr 1fr }
+.slot--cuts { grid-area: cuts; grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr) minmax(0, 1.65fr) }
+.cuts__meat, .cuts__spice { display: grid; gap: var(--gap); min-width: 0; min-height: 0; grid-template-rows: 1fr 1fr }
+.cuts__spice { grid-template-columns: 1fr 1fr }
+
+.cell, .tool, .board, .rack, .sink {
+  position: relative;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  justify-items: center;
+  align-items: center;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  padding: 3px 3px 4px;
+  border: 2px solid #8c5a3f;
+  border-radius: .7rem;
+  background: #fff9e9;
+  box-shadow: inset 0 0 0 2px #fff, inset 0 -6px 0 #f1dcb6;
+  color: #532923;
+}
+.cell .food-icon { max-width: 5.4rem; min-height: 0 }
+.cell__name {
+  max-width: 100%;
+  font-size: clamp(.58rem, 2cqw, .9rem);
+  font-weight: 900;
+  line-height: 1.05;
+  text-align: center;
+}
+.cell__stock, .cell__used {
+  position: absolute;
+  top: 3px;
+  min-width: 1.6em;
+  padding-inline: .3em;
+  border-radius: 1em;
+  font-size: clamp(.62rem, 1.7cqw, .82rem);
+  font-weight: 900;
+  line-height: 1.5;
+  text-align: center;
+}
+.cell__stock { left: 3px; background: #ffe5ad; color: #7a4a12 }
+.cell__used { right: 3px; background: var(--jade); color: #fff }
+.cell[data-empty='true'] { background: #e3d9cd }
+.cell[data-empty='true'] .food-icon { filter: grayscale(1); opacity: .45 }
+.cell[data-empty='true'] .cell__stock { background: #c22f50; color: #fff }
+.cell[aria-pressed='true'], .board[data-ready='true'] { border-color: var(--jade); background: #dcf6e6 }
+.cell[data-needed='true'] { border-color: #e2892a; animation: beckon 1s ease-in-out infinite alternate }
+@keyframes beckon { to { box-shadow: inset 0 0 0 2px #fff, inset 0 -6px 0 #f1dcb6, 0 0 0 3px #ffb84d } }
+.counter button:disabled:not([data-empty='true']) { filter: saturate(.75) brightness(.95) }
+@media (hover: hover) {
+  .counter button:hover:not(:disabled) { background: #fff0c4 }
+}
+
+.tool svg { width: 100%; height: 100%; min-height: 0 }
+.tool { padding-inline: 2px }
+.tool:not(:disabled) { border-color: #9e2949; background: #ffe0e6; animation: beckon .6s ease-in-out infinite alternate }
+
+.board { background: #e8b877; box-shadow: inset 0 0 0 2px #f6d5a0, inset 0 -7px 0 #c98a52 }
+.board__wood { position: relative; width: 100%; height: 100%; min-height: 0 }
+.board__meat { position: absolute; inset: 22% 26% 0 2% }
+.board__meat img { width: 100%; height: 100%; object-fit: contain }
+.board__blade { position: absolute; right: 0; top: 0; width: 52%; height: 62% }
+.board__knife { width: 100%; height: 100% }
+
+.rack { grid-area: rack; background: linear-gradient(#f3d9ad 78%, #b87a45 78%) }
+.rack .cell__name { padding: 0 .4em; border-radius: 1em; background: #fff9e9 }
+.rack[data-empty='true'] .cell__name { background: #c22f50; color: #fff }
+.bowl-stack { width: 100%; height: 100%; min-height: 0 }
+.sink { grid-area: sink; background: #dfe7ec }
+.sink__basin {
+  position: relative;
+  display: grid;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  border: 3px solid #6d7a86;
+  border-radius: .8rem;
+  background: linear-gradient(#9fb0bc, #dbe6ec);
+}
+.sink__tap { position: absolute; top: -4px; left: 50%; translate: -50% 0; width: 60%; height: 24% }
+.sink__basin .bowl-stack { position: absolute; inset: auto 2% 4%; width: 96%; height: 68% }
+.sink__water { position: absolute; inset: auto 0 0; height: 30%; background: #5ec3e288; border-top: 2px solid #fff9 }
+.sink:not(:disabled) { border-color: #1d6f93 }
+.sink[data-urgent='true'] { background: #ffe0e6; border-color: #c22f50; animation: beckon .6s ease-in-out infinite alternate }
+
+.counter[data-messy='true']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background:
+    radial-gradient(ellipse 5% 4% at 31% 47%, #a85f2499 95%, transparent),
+    radial-gradient(ellipse 3% 3% at 36% 52%, #a85f2499 95%, transparent),
+    radial-gradient(ellipse 6% 4% at 63% 71%, #a85f2488 95%, transparent),
+    radial-gradient(ellipse 3% 2% at 70% 76%, #a85f2488 95%, transparent);
+}
+.counter { position: relative }
+@container (max-width: 32rem) {
+  .cell, .tool, .board, .rack, .sink { padding: 1px; border-width: 1.5px; border-radius: .5rem }
+  .cell__name { font-size: .56rem; line-height: 1 }
+  .cell__stock, .cell__used { top: 0; font-size: .54rem }
+  .cell__stock { left: 0 }
+  .cell__used { right: 0 }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .board__blade[data-chop='true'] { animation: chop .16s ease-in }
+  @keyframes chop { 0% { translate: 0 0 } 55% { translate: -18% 48%; rotate: -8deg } }
+}
+@media (prefers-reduced-motion: reduce) {
+  .counter * { animation: none !important }
+}

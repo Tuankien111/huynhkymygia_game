@@ -1,19 +1,22 @@
 import type { Guest } from './customers'
 import type { Ingredient } from './menu'
+import { starComments, starFarewells } from './starComments'
 import { troubleComments, troubleFarewells } from './troubleComments'
 
+export { noodleComments, priceComments } from './noodleComments'
 export { aftermath } from './troubleComments'
 
 // Names of ingredients after a line limit it to bowls that contain all of them.
 // Lines about an order that never arrived refer to the ordered dish instead.
 export type ReviewLine = string | readonly [string, ...Ingredient[]]
 
-// good: 5 stars, mild: 3-4, bad: 1-2, wrong: the bowl missed the order,
+// good: 5 stars, mild: 3-4, bad: 1-2, wrong: the guest left over a wrong bowl,
 // missed: nothing arrived, lucky: nothing arrived but the guest is generous.
 export type ReviewTone = 'good' | 'mild' | 'bad' | 'wrong' | 'missed' | 'lucky'
 
 export const reviewComments: Record<Guest['id'], Record<ReviewTone, readonly ReviewLine[]>> = {
   ...troubleComments,
+  star: starComments,
   mai: {
     good: [
       ['Lòng đỏ vừa sánh, trộn vào mì ngon hết biết!', 'egg', 'mi'],
@@ -247,6 +250,7 @@ export const reviewComments: Record<Guest['id'], Record<ReviewTone, readonly Rev
 // Said on leaving, so the player cannot guess the score from it.
 export const farewells: Record<Guest['id'], readonly string[]> = {
   ...troubleFarewells,
+  star: starFarewells,
   mai: ['Ừm… để cô về suy nghĩ đã.', 'Cô có ghi vô sổ rồi đó nha.', 'Bữa nay… thú vị ghê hen.'],
   tu: ['Chú có điều muốn nói. Mà thôi.', 'Nhận được rồi. Để chú coi sao.', 'Tối nay lên mạng gặp nhau nhé.'],
   minh: ['Tối nay mình sẽ viết gì đó…', 'Hừm. Một trải nghiệm.', 'Mình cần thời gian để xử lý chuyện này.'],

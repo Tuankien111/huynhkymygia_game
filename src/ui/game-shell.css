@@ -34,24 +34,25 @@ button:focus-visible { outline: 3px solid #275e75; outline-offset: 2px }
 button:active:not(:disabled) { translate: 0 2px }
 h1,h2,p { margin: 0 }
 h1,h2,strong { font-weight: 950 }
+/* Built for a laptop or an iPad on its side: the guest on the left, the cart on the right. */
 .game-shell {
+  --panel: 11.6rem;
+  --stage: min(40vw, (100svh - 6.6rem) * .8);
   position: relative;
   display: grid;
-  grid-template-columns: var(--stage) minmax(0, 25rem);
-  grid-template-rows: auto auto;
-  --stage: min(46vw, (100svh - 8rem) * .8, 32rem);
-  width: min(96%, calc(var(--stage) + 27rem));
-  min-height: 100svh;
+  grid-template-columns: var(--stage) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) var(--panel);
+  grid-template-areas: 'header header' 'stage counter' 'stage panel';
+  width: min(97%, 88rem);
+  height: 100svh;
   margin: auto;
-  gap: 1.15rem clamp(.8rem, 2vw, 1.65rem);
-  align-items: center;
-  align-content: center;
-  justify-content: center;
-  padding-block: .7rem;
+  gap: .7rem clamp(.7rem, 1.4vw, 1.3rem);
+  padding-block: .6rem .8rem;
 }
+.game-shell[data-working='false'] { grid-template-areas: 'header header' 'stage panel' 'stage panel' }
 .game-header {
-  grid-column: 1 / -1;
-  padding: .5rem 1.4rem;
+  grid-area: header;
+  padding: .4rem 1.4rem;
   background: #fff7e9;
   border-radius: 1.45rem;
   border: 2px solid var(--edge);
@@ -91,16 +92,21 @@ h1 {
 .day-hud__cash[data-negative='true'] { color: #bb2751 }
 .day-hud svg { width: 1.15em }
 .game-stage {
+  grid-area: stage;
   position: relative;
   container-type: inline-size;
+  align-self: center;
   width: var(--stage);
   aspect-ratio: 4 / 5;
+  max-height: 100%;
   border-radius: 1.45rem;
   background: #ffeece;
   overflow: hidden;
   justify-self: center;
   box-shadow: 0 0 0 2px var(--edge), var(--lift);
 }
+/* A shorter stage crops the awning, never the counter. */
+.game-stage__scene { position: absolute; inset: auto 0 0; aspect-ratio: 4 / 5 }
 .game-stage__host { position: absolute; inset: 0; overflow: hidden }
 .game-stage canvas { display: block }
 .station, .cat-chef {
@@ -108,15 +114,9 @@ h1 {
   z-index: 2;
   display: flex;
 }
-.station {
-  top: 51%;
-  width: 43%;
-  height: 30%;
-  justify-content: center;
-  align-items: flex-start;
-}
-.pot { left: 3% }
-.dish { left: 50%; top: 54% }
+.station { justify-content: center; align-items: flex-start }
+.pot { left: 3%; top: 64%; width: 46%; height: 31% }
+.dish { left: 50%; top: 70%; width: 47%; height: 21% }
 .station svg {
   width: 24%;
   min-width: 22px;
@@ -199,7 +199,8 @@ h1 {
   color: #b82c51;
   line-height: 1.12;
 }
-.customer-bubble__heading strong { font-size: clamp(.8rem, 5cqw, 1.42rem) }
+.customer-bubble__heading em { font-style: normal; font-size: clamp(.62rem, 3.3cqw, .85rem); font-weight: 900; color: #fff; background: #d63c63; border-radius: 1em; padding: .1em .6em; white-space: nowrap }
+.customer-bubble__heading strong { margin-right: auto; font-size: clamp(.8rem, 5cqw, 1.42rem) }
 .customer-bubble__heading span, .customer-patience span {
   font-size: clamp(.62rem, 3.5cqw, .9rem);
   font-weight: 900;
@@ -253,7 +254,10 @@ h1 {
   --pad: clamp(1.2rem, 2vw, 1.7rem);
   color: #4a2b20;
   position: relative;
+  grid-area: panel;
   width: 100%;
+  min-height: 0;
+  overflow: auto;
   text-align: center;
   padding: var(--pad);
   border-radius: 1.1rem;
@@ -263,7 +267,10 @@ h1 {
 }
 h2 { font-size: clamp(1.55rem, 2.55vw, 1.9rem); color: #532923; line-height: 1.15 }
 .bowl { display: block; width: 8rem; margin: auto }
-.cooking,.result { display: flex; flex-direction: column; min-height: 24rem; gap: 1rem; justify-content: center }
+.cookbook { display: flex; flex-direction: column; justify-content: center; gap: .55rem }
+.game-shell[data-working='true'] .cookbook { --pad: .7rem 1.1rem }
+.game-shell[data-working='false'] .cookbook { align-self: center; justify-self: center; max-width: 34rem; max-height: 100% }
+.result { gap: .9rem }
 .cook-heading, .scale { display: flex; justify-content: space-between; align-items: center }
 .restart { text-decoration: underline; text-underline-offset: .22rem; font-size: .85rem; color: #733b26; padding-block: .5rem }
 .practice-option { margin-top: .3rem }
@@ -307,6 +314,7 @@ h2 { font-size: clamp(1.55rem, 2.55vw, 1.9rem); color: #532923; line-height: 1.1
   font-weight: 900;
 }
 .order-settlement__net[data-negative='true'] { color: #94311e }
+.order-settlement__lost { color: #b52b4b }
 .instruction { display: flex; flex-direction: column; justify-content: center; flex: 1; gap: .65rem }
 .instruction .bowl { margin: 0 auto; width: 7rem }
 .cookbook p { font-size: .95rem; line-height: 1.45 }
@@ -326,100 +334,89 @@ h2 { font-size: clamp(1.55rem, 2.55vw, 1.9rem); color: #532923; line-height: 1.1
 .meter {
   position: relative;
   height: 22px;
-  margin-top: 1.3rem;
+  margin-top: .8rem;
   background: #c98c53;
   border-radius: 8px;
   box-shadow: inset 0 2px 4px #7e441e66, 0 0 0 2px #8b5234;
 }
-.ready-zone,.sweet-spot,.needle { position: absolute; inset: 0 }
-.ready-zone { background: #78a35e; border-radius: 0 8px 8px 0 }
+.ready-zone,.sweet-spot,.mushy-zone,.needle { position: absolute; inset: 0 auto 0 0 }
+.ready-zone { background: #78a35e }
+.mushy-zone { background: #b8574a; border-radius: 0 8px 8px 0 }
 .sweet-spot { background: #12644f; color: #fff2a1; line-height: 22px }
 .needle { right: auto; top: -5px; bottom: -5px; width: 4px; margin-left: -2px; border-radius: 3px; background: #fff8d9; box-shadow: 0 0 0 2px #5a2717 }
 .scale { margin-top: .55rem; font-size: .75rem; font-weight: 600 }
 @media (hover:hover) {
   .primary:hover:not(:disabled) { background: #d9325d }
 }
-@media (max-width: 46rem), (max-height: 36rem) {
-  .cookbook { --pad: 1.05rem }
-  .cooking,.result { min-height: 19rem; gap: .55rem }
-  .instruction .bowl { width: 5.5rem }
-  .cookbook p { font-size: .83rem }
-}
-@media (max-width: 42rem) and (orientation: portrait), (max-width: 29rem) {
+/* iPad held upright: guest and instructions on top, the cart across the full width. */
+@media (orientation: portrait) {
   .game-shell {
-    --panel: clamp(12.4rem, 27svh, 15.8rem);
-    --stage: min(95vw, 28rem, (100svh - var(--panel) - 5.85rem) * .8);
-    width: min(95%, 28rem);
-    grid-template-columns: 100%;
-    grid-template-rows: 3.55rem auto var(--panel);
-    padding-block: .45rem .62rem;
-    gap: .55rem;
+    --cart: min(27rem, 47svh);
+    --stage: min(56vw, (100svh - var(--cart) - 6.8rem) * .8);
+    grid-template-columns: var(--stage) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) var(--cart);
+    grid-template-areas: 'header header' 'stage panel' 'counter counter';
   }
-  .game-shell:has(.daily-report) {
-    --panel: 15.6rem;
-    grid-template-rows: 3.55rem auto minmax(var(--panel), auto);
-  }
-  .game-header { padding: .34rem .7rem; border-radius: 1rem }
-  .day-hud { font-size: clamp(.8rem, 3.6vw, 1rem) }
-  .game-stage { border-radius: 1rem }
-  .cookbook { height: 100%; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: .35rem; --pad: clamp(.4rem, 1.5svh, .9rem) }
-  .instruction .bowl, .result .bowl { display: none }
-  .service-menu { gap: 0 }
-  h2 { font-size: 1.35rem }
-  .primary { font-size: .94rem; min-height: 40px }
-  .restart { padding-block: .2rem }
-  .result { gap: .8rem }
-  .service-result { gap: .3rem }
-  .order-settlement { font-size: .75rem; gap: .15rem }
-  .instruction { gap: .3rem }
-  .meter { margin-top: .55rem; height: 16px }
-  .sweet-spot { line-height: 16px }
-  .scale { margin-top: .32rem; font-size: .69rem }
+  .game-shell[data-working='false'] { grid-template-areas: 'header header' 'stage stage' 'panel panel' }
+  .game-shell[data-working='false'] .game-stage { justify-self: center }
+  .game-shell:has(.daily-report) { --cart: 62svh }
+  .game-shell[data-working='true'] .cookbook { --pad: 1.4rem 1rem; gap: 1rem; align-self: center }
 }
-@media (max-width: 22rem) {
-  .day-hud { font-size: .77rem }
-  .day-hud h1 { font-size: 1.14em }
+/* Phones still work, with smaller type and a cropped stage. */
+@media (orientation: portrait) and (max-width: 37rem) {
+  .game-shell {
+    --panel: clamp(6.6rem, 16svh, 8.6rem);
+    --cart: clamp(14rem, 38svh, 21rem);
+    --stage: 100%;
+    width: 96%;
+    grid-template-columns: 100%;
+    grid-template-rows: auto minmax(0, 1fr) var(--panel) var(--cart);
+    grid-template-areas: 'header' 'stage' 'panel' 'counter';
+    gap: .35rem;
+    padding-block: .3rem .4rem;
+  }
+  .game-shell[data-working='false'] {
+    grid-template-rows: auto minmax(0, 1fr) calc(var(--panel) + var(--cart) + .35rem);
+    grid-template-areas: 'header' 'stage' 'panel';
+  }
+  .game-stage { aspect-ratio: auto; height: 100%; max-height: 120vw; border-radius: 1rem }
+  .game-header { padding: .2rem .7rem; border-radius: .9rem }
+  .day-hud { font-size: clamp(.72rem, 3.4vw, 1rem) }
+  .customer-overlay { top: 4% }
+  .game-shell[data-working='true'] .cookbook { --pad: .35rem .7rem; gap: .3rem }
+  .game-shell[data-working='true'] .cookbook { align-self: stretch }
+  .cookbook p { font-size: .78rem; line-height: 1.2 }
+  h2 { font-size: 1.2rem }
+  .result { gap: .5rem }
+  .result .bowl { width: 5rem }
+  .primary { min-height: 40px; font-size: .95rem }
+  .meter { height: 16px; margin-top: .35rem }
+  .sweet-spot { line-height: 16px }
+  .scale { margin-top: .2rem; font-size: .68rem }
   .service-switch.restart { font-size: .74rem }
 }
-@media (orientation: landscape) and (min-width: 29.01rem) and (max-height: 36rem) {
+/* A short window, such as a phone on its side. */
+@media (orientation: landscape) and (max-height: 34rem) {
   .game-shell {
-    --stage: min(44vw, (100svh - 1.65rem) * .8);
-    grid-template-columns: var(--stage) minmax(0, 23rem);
-    grid-template-rows: 3rem auto;
-    padding-block: .45rem .65rem;
-    gap: .5rem 1rem;
-    width: 96%;
+    --panel: 6.6rem;
+    --stage: min(38vw, 100svh - 3rem);
+    grid-template-rows: auto minmax(0, 1fr) var(--panel);
+    grid-template-areas: 'stage header' 'stage counter' 'panel counter';
+    gap: .35rem .5rem;
+    padding-block: .3rem .4rem;
   }
-  .game-stage { grid-column: 1; grid-row: 1/3 }
-  .game-header { grid-column: 2; padding: .22rem .55rem; border-radius: 1rem }
-  .day-hud { font-size: .8rem }
-  h1 { font-size: 1.14em }
-  .instruction .bowl { display: none }
-  .cookbook { --pad: .75rem; min-height: 0 }
-  h2 { font-size: 1.28rem }
-  .result .bowl { width: 4rem }
-  .service-result .bowl { display: none }
-  .restart { padding-block: .15rem }
-  .primary { min-height: 40px }
-  .instruction { min-height: 5.4rem; gap: 6px }
-  .meter { margin-top: .65rem }
-}
-@media (orientation: landscape) and (min-width: 29.01rem) and (max-width: 40rem) and (max-height: 36rem) {
-  .day-hud { font-size: .75rem }
-  .cookbook { --pad: .5rem }
-  .service-switch.restart { font-size: .74rem; padding-block: .1rem }
-  .practice-option { margin-top: .12rem }
-  .order-settlement { font-size: .74rem }
-  .cook-heading h2 { font-size: 1rem }
-  .instruction { min-height: 4.75rem }
-  .game-shell:has(.daily-report) { padding-block: .15rem .3rem; gap: .24rem .8rem }
-}
-@media (max-width: 42rem) and (orientation: portrait) and (max-height: 40rem) {
-  .service-result { gap: .14rem }
-  .service-menu .practice-option p { font-size: .66rem }
-  .service-switch.restart { margin-block: 0 }
-  .cookbook p { font-size: .76rem }
-  .cook-heading h2 { font-size: 1.06rem }
-  .cookbook { gap: .2rem }
-  .primary { min-height: 36px }
+  .game-shell[data-working='false'] { grid-template-areas: 'stage header' 'stage panel' 'stage panel' }
+  .game-stage { aspect-ratio: auto; height: 100%; border-radius: 1rem }
+  .game-header { padding: .1rem .7rem; border-radius: .8rem }
+  .day-hud { font-size: .74rem }
+  .customer-overlay { top: 4% }
+  .game-shell .cookbook { --pad: .3rem .5rem !important; gap: .25rem }
+  .cookbook p { font-size: .72rem; line-height: 1.15 }
+  h2 { font-size: 1.05rem }
+  .result .bowl, .practice-option p { display: none }
+  .primary { min-height: 34px; font-size: .88rem }
+  .meter { height: 14px; margin-top: .2rem }
+  .sweet-spot { line-height: 14px }
+  .scale { margin-top: .1rem; font-size: .62rem }
+  .service-switch.restart { font-size: .7rem; min-height: 24px }
 }

@@ -7,6 +7,7 @@ import { averageStars } from '../core/reviews'
 import { money } from '../core/pricing'
 import { CustomerOverlay } from './CustomerOverlay'
 import { Cooking, Station } from './Cooking'
+import { Counter } from './Counter'
 
 function DayHud() {
   const day = useCooking(state => state.day)
@@ -14,10 +15,10 @@ function DayHud() {
   const served = useCooking(state => state.served)
   const results = useCooking(state => state.results)
   const reviews = useCooking(state => state.reviews)
-  // The score stays hidden until the owner has opened every review of the day.
-  const revealed = useCooking(state => state.phase === 'summary' && state.opened === state.results.length)
+  // The score stays hidden until the day closes.
+  const revealed = useCooking(state => state.phase === 'summary')
   const score = revealed ? averageStars(reviews.slice(0, results.length)) : 0
-  const { closing } = statement(results, cash, useCooking(s => s.orders.length), useCooking(s => s.stock ? 0 : undefined))
+  const { closing } = statement(results, cash, { count: useCooking(s => s.orders.length), spent: useCooking(s => s.stock ? 0 : undefined) })
 
   return (
     <div className="day-hud">
@@ -82,22 +83,28 @@ function GameStage() {
 
   return (
     <section className="game-stage" aria-label="Khu vực chơi">
-      <div className="game-stage__host" ref={hostRef} />
+      <div className="game-stage__scene">
+        <div className="game-stage__host" ref={hostRef} />
+        {ordering && <CatChef />}
+        <Station />
+      </div>
       <CustomerOverlay />
-      {ordering && <CatChef />}
-      <Station />
     </section>
   )
 }
 
 export function GameShell() {
+  // Decisions and results take over the counter's place.
+  const working = useCooking(s => s.mode === 'practice' ? s.step !== 'served'
+    : (s.phase === 'ordering' || s.phase === 'cooking') && s.step !== 'packing')
   if (useCooking(s => s.shopping)) return <Market />
   return (
-    <main className="game-shell">
+    <main className="game-shell" data-working={working}>
       <header className="game-header">
         <DayHud />
       </header>
       <GameStage />
+      {working && <Counter />}
       <Cooking />
     </main>
   )
