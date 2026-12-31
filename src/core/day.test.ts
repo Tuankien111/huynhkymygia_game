@@ -26,7 +26,7 @@ describe('closing the day', () => {
     game().closeDay()
     missOrder(0)
     game().closeDay()
-    expect(game()).toMatchObject({ day: 1, cash: startingCash, phase: 'reaction' })
+    expect(game()).toMatchObject({ day: 1, cash: 100_000, phase: 'reaction' })
   })
 
   it('posts once at summary and starts a clean day with new orders', () => {
@@ -69,7 +69,7 @@ describe('closing the day', () => {
     game().choose('hutieu', 0)
     game().closeDay()
     game().startShift()
-    expect(game()).toMatchObject({ day: 1, cash: startingCash, mode: 'shift', phase: 'ordering', results: [] })
+    expect(game()).toMatchObject({ day: 1, cash: 100_000, mode: 'shift', phase: 'ordering', results: [] })
     expect(game().orders).toBe(orders)
   })
 })

@@ -103,6 +103,38 @@ async function shop(page) {
   await openMarketDay(page)
 }
 
+// From day two the owner decides how much money goes to the market.
+async function checkPurse(page, owned) {
+  const dialog = page.getByRole('dialog', { name: 'Tiền đi chợ' })
+  const field = dialog.locator('input')
+  const go = dialog.locator('.deal')
+  assert.equal(await amount(page.getByTestId('owned')), owned)
+  for (const [width, height] of [[568, 320], [320, 568]]) {
+    await page.setViewportSize({ width, height })
+    const box = await dialog.boundingBox()
+    assert(box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height)
+    assert(await dialog.evaluate(node => node.scrollWidth <= node.clientWidth))
+  }
+  for (const bad of [String(owned + 1), '']) {
+    await field.fill(bad)
+    assert(await go.isDisabled())
+    await field.press('Enter')
+    assert.equal(await dialog.count(), 1)
+  }
+  await field.fill('20000')
+  await go.click()
+  const board = page.locator('.market-map strong')
+  assert.equal(await amount(board), 20000)
+  await button(page, 'Chú Ba Mì').click()
+  await button(page, '+5').click()
+  assert(await page.getByRole('button', { name: /Mua đúng giá/ }).isDisabled())
+  await button(page, 'Đóng').click()
+  await button(page, 'Đổi số tiền mang theo').click()
+  await button(page, 'Mang hết').click()
+  await go.click()
+  assert.equal(await amount(board), owned)
+}
+
 async function openMarketDay(page) {
   await button(page,'Về quán').click()
   await page.getByRole('button',{name:/Mở bán/}).click()
@@ -155,6 +187,7 @@ async function checkTroubles(browser, url) {
     await page.clock.install()
     await page.goto(url, { waitUntil: 'networkidle' })
 
+    await checkPurse(page, 100000)
     await openMarketDay(page)
     await cookTicket(page)
     await handOver(page)
@@ -202,7 +235,7 @@ async function checkTroubles(browser, url) {
     await button(page, 'Sang ngày mới').click()
 
     await page.reload({ waitUntil: 'networkidle' })
-    assert.equal(await amount(page.locator('.market-map strong')), cash)
+    await checkPurse(page, cash)
     await button(page, 'Sổ nợ').click()
     assert.equal(await amount(page.getByTestId('debt-total')), debt)
     await button(page, 'Đóng sổ').click()
@@ -231,7 +264,7 @@ async function checkDay(browser, url) {
     ])))
     await page.reload()
     await shop(page)
-    let cash = 40000
+    let cash = 440000
     const outcomes = ['Đúng món, sợi chuẩn', 'Sai món', 'Đúng món, sợi chuẩn', 'Lỡ đơn', 'Đúng món, sợi chuẩn']
     for (const [i, outcome] of outcomes.entries()) {
       await page.locator('.customer-bubble__heading').getByText(`${i + 1}/5`).waitFor()
@@ -288,7 +321,7 @@ async function checkDay(browser, url) {
     await button(page, 'Sang ngày mới').click()
     await page.reload()
     await page.getByText('Ngày 2',{exact:true}).waitFor()
-    assert.equal(await amount(page.locator('.market-map strong')), cash)
+    await checkPurse(page, cash)
     await page.getByRole('button', { name: /Sổ đánh giá/ }).click()
     assert.equal(await dialog.locator('.review-thread').count(), 6)
     await dialog.getByText('Ngày 1 · Mì trứng').first().waitFor()
